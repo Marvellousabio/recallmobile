@@ -19,6 +19,8 @@ export type Course = {
   lecturer: string | null;
   units: number | null;
   color: string;
+  kind: 'course' | 'personal';
+  daily_target_min: number | null;
 };
 
 export type Slot = {
@@ -69,22 +71,22 @@ export async function saveProfile(p: Omit<Profile, 'id'> & { id?: string }): Pro
 
 export async function listCourses(): Promise<Course[]> {
   const db = await getDb();
-  return db.getAllAsync<Course>('SELECT id, code, title, lecturer, units, color FROM courses WHERE deleted = 0 ORDER BY code');
+  return db.getAllAsync<Course>('SELECT id, code, title, lecturer, units, color, kind, daily_target_min FROM courses WHERE deleted = 0 ORDER BY kind, code');
 }
 
 export async function getCourse(id: string): Promise<Course | null> {
   const db = await getDb();
-  return db.getFirstAsync<Course>('SELECT id, code, title, lecturer, units, color FROM courses WHERE id = ?', id);
+  return db.getFirstAsync<Course>('SELECT id, code, title, lecturer, units, color, kind, daily_target_min FROM courses WHERE id = ?', id);
 }
 
-export async function addCourse(c: Omit<Course, 'id' | 'color'>): Promise<string> {
+export async function addCourse(c: Omit<Course, 'id' | 'color' | 'kind' | 'daily_target_min'> & { kind?: Course['kind']; daily_target_min?: number | null }): Promise<string> {
   const db = await getDb();
   const id = newId();
   const count = (await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) n FROM courses'))?.n ?? 0;
   await db.runAsync(
-    'INSERT INTO courses (id, code, title, lecturer, units, color, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO courses (id, code, title, lecturer, units, color, kind, daily_target_min, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     id, c.code.trim().toUpperCase(), c.title.trim(), c.lecturer, c.units,
-    COURSE_COLORS[count % COURSE_COLORS.length], now(),
+    COURSE_COLORS[count % COURSE_COLORS.length], c.kind ?? 'course', c.daily_target_min ?? null, now(),
   );
   await enqueueChange(db, 'courses', id, 'upsert');
   return id;

@@ -169,7 +169,7 @@ async function pushOne(userId: string, table: string, rowId: string, op: string)
 // ---------------- pull ----------------
 
 const COLUMNS: Record<(typeof ROW_TABLES)[number], string[]> = {
-  courses: ['id', 'code', 'title', 'lecturer', 'units', 'color', 'deleted', 'updated_at'],
+  courses: ['id', 'code', 'title', 'lecturer', 'units', 'color', 'kind', 'daily_target_min', 'deleted', 'updated_at'],
   timetable_slots: ['id', 'course_id', 'weekday', 'start_min', 'end_min', 'venue', 'deleted', 'updated_at'],
   lectures: ['id', 'course_id', 'slot_id', 'date', 'title', 'notes', 'status', 'kind', 'recall_dump', 'deleted', 'updated_at'],
   exams: ['id', 'course_id', 'kind', 'date', 'title', 'deleted', 'updated_at'],

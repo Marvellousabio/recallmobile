@@ -9,6 +9,7 @@ import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
+import { useAppTimeTracker } from '@/hooks/use-app-time';
 import { AppProvider, useApp } from '@/state/app';
 import { SyncProvider } from '@/state/sync';
 
@@ -23,6 +24,7 @@ function RootNav() {
   }, [ready]);
 
   const onboarded0 = !!profile?.onboarded;
+  useAppTimeTracker(ready && onboarded0);
   useEffect(() => {
     if (!onboarded0) return;
     initReminders().catch(() => {});
@@ -60,6 +62,8 @@ function RootNav() {
         <Stack.Screen name="group/share" options={{ title: t('groups.shareLecture'), presentation: 'modal' }} />
         <Stack.Screen name="group/[id]" options={{ title: '' }} />
         <Stack.Screen name="games/index" options={{ title: t('games.title') }} />
+        <Stack.Screen name="focus" options={{ title: '' }} />
+        <Stack.Screen name="habits" options={{ title: '' }} />
         <Stack.Screen name="games/pair-up" options={{ title: t('games.pair-up.name') }} />
         <Stack.Screen name="games/right-or-wrong" options={{ title: t('games.right-or-wrong.name') }} />
         <Stack.Screen name="games/word-builder" options={{ title: t('games.word-builder.name') }} />

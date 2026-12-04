@@ -242,4 +242,32 @@ export const MIGRATIONS: string[] = [
   `
   ALTER TABLE cards ADD COLUMN source TEXT;
   `,
+  // 9 — personal learning goals, focus sessions, time in app, habits
+  `
+  ALTER TABLE courses ADD COLUMN kind TEXT NOT NULL DEFAULT 'course'; -- course | personal
+  ALTER TABLE courses ADD COLUMN daily_target_min INTEGER;
+  CREATE TABLE focus_sessions (
+    id TEXT PRIMARY KEY,
+    course_id TEXT,
+    started_at TEXT NOT NULL,
+    ended_at TEXT,
+    planned_min INTEGER NOT NULL,
+    focused_sec INTEGER NOT NULL DEFAULT 0,
+    left_count INTEGER NOT NULL DEFAULT 0,
+    completed INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX idx_focus_started ON focus_sessions(started_at);
+  CREATE TABLE app_time (day TEXT PRIMARY KEY, seconds INTEGER NOT NULL DEFAULT 0);
+  CREATE TABLE habits (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    kind TEXT NOT NULL,          -- build | quit
+    icon TEXT NOT NULL,
+    reminder_min INTEGER,
+    notif_id TEXT,
+    created_at TEXT NOT NULL,
+    archived INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE TABLE habit_checks (habit_id TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (habit_id, day));
+  `,
 ];

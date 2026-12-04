@@ -17,11 +17,14 @@ export default function Courses() {
     }, []),
   );
 
+  const uni = courses.filter((c) => c.kind !== 'personal');
+  const personal = courses.filter((c) => c.kind === 'personal');
+
   return (
     <Screen>
       <T v="title">{t('courses.title')}</T>
-      {courses.length === 0 && <Empty text={t('courses.empty')} />}
-      {courses.map((c) => (
+      {uni.length === 0 && <Empty text={t('courses.empty')} />}
+      {uni.map((c) => (
         <Card key={c.id} onPress={() => router.push(`/course/${c.id}`)} style={{ flexDirection: 'row', gap: Space.md, alignItems: 'center' }}>
           <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: c.color }} />
           <View style={{ flex: 1 }}>
@@ -32,6 +35,19 @@ export default function Courses() {
         </Card>
       ))}
       <Button label={t('courses.add')} onPress={() => router.push('/course/new')} />
+
+      <T v="heading" style={{ marginTop: Space.md }}>🎯 {t('personal.section')}</T>
+      <T v="small">{t('personal.sectionHint')}</T>
+      {personal.map((c) => (
+        <Card key={c.id} onPress={() => router.push(`/course/${c.id}`)} style={{ flexDirection: 'row', gap: Space.md, alignItems: 'center' }}>
+          <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: c.color }} />
+          <View style={{ flex: 1 }}>
+            <T v="heading" numberOfLines={1}>{c.title}</T>
+            {c.daily_target_min != null && <T v="small">{t('personal.perDay', { count: c.daily_target_min })}</T>}
+          </View>
+        </Card>
+      ))}
+      <Button kind="ghost" label={`+ ${t('personal.add')}`} onPress={() => router.push({ pathname: '/course/new', params: { kind: 'personal' } })} />
     </Screen>
   );
 }

@@ -1,3 +1,5 @@
+import { dayKey as localDay, HabitKind } from '@/lib/habits';
+
 import { getDb } from './index';
 
 /**
@@ -9,7 +11,9 @@ export type TodayTask =
   | { key: string; kind: 'quickRecall'; done: boolean; lecture_id: string; code: string }
   | { key: string; kind: 'review'; done: boolean; due: number; reviewed: number }
   | { key: string; kind: 'plan'; done: boolean; task_id: string; exam_id: string; course_id: string; code: string; plan_kind: string; ref_id: string | null; title: string }
-  | { key: string; kind: 'announcement'; done: boolean; announcement_id: string; course_id: string; code: string; detail: string; ann_kind: string; due_date: string | null };
+  | { key: string; kind: 'announcement'; done: boolean; announcement_id: string; course_id: string; code: string; detail: string; ann_kind: string; due_date: string | null }
+  | { key: string; kind: 'goal'; done: boolean; course_id: string; title: string; target_min: number; sec: number }
+  | { key: string; kind: 'habit'; done: boolean; habit_id: string; title: string; icon: string; habit_kind: HabitKind };
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const localISO = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -70,6 +74,25 @@ export async function todayTasks(at = new Date()): Promise<TodayTask[]> {
   );
   for (const a of anns)
     tasks.push({ key: `ann:${a.id}`, kind: 'announcement', done: false, announcement_id: a.id, course_id: a.course_id, code: a.code, detail: a.detail, ann_kind: a.kind, due_date: a.due_date });
+
+  // Personal learning goals with a daily focus target.
+  const goals = await db.getAllAsync<{ id: string; title: string; target: number; sec: number }>(
+    `SELECT c.id, c.title, c.daily_target_min target,
+       COALESCE((SELECT SUM(f.focused_sec) FROM focus_sessions f WHERE f.course_id = c.id AND f.ended_at IS NOT NULL AND f.started_at >= ?), 0) sec
+     FROM courses c WHERE c.kind = 'personal' AND c.deleted = 0 AND c.daily_target_min IS NOT NULL ORDER BY c.title`,
+    dayStart,
+  );
+  for (const g of goals)
+    tasks.push({ key: `goal:${g.id}`, kind: 'goal', done: g.sec >= g.target * 60, course_id: g.id, title: g.title, target_min: g.target, sec: g.sec });
+
+  // Habits.
+  const habits = await db.getAllAsync<{ id: string; title: string; icon: string; kind: HabitKind; done: number }>(
+    `SELECT h.id, h.title, h.icon, h.kind, EXISTS (SELECT 1 FROM habit_checks k WHERE k.habit_id = h.id AND k.day = ?) done
+     FROM habits h WHERE h.archived = 0 ORDER BY h.created_at`,
+    localDay(at),
+  );
+  for (const h of habits)
+    tasks.push({ key: `habit:${h.id}`, kind: 'habit', done: !!h.done, habit_id: h.id, title: h.title, icon: h.icon, habit_kind: h.kind });
 
   return tasks;
 }

@@ -9,7 +9,9 @@ import { Space, useColors } from '@/constants/theme';
 import { daysUntil, ExamWithCourse, upcomingExams } from '@/db/exams';
 import { addPastPaper, formatDuration, LectureSummary, listLectures, openLecture } from '@/db/lectures';
 import { Course, deleteCourse, deleteSlot, getCourse, listSlots, SlotWithCourse } from '@/db/repo';
+import { focusByCourse } from '@/db/focus';
 import { pastTopicCounts } from '@/db/study';
+import { dayKey, formatMinutes } from '@/lib/habits';
 import { TopicCount } from '@/lib/hot-topics';
 
 export default function CourseDetail() {
@@ -21,6 +23,7 @@ export default function CourseDetail() {
   const [lectures, setLectures] = useState<LectureSummary[]>([]);
   const [exams, setExams] = useState<ExamWithCourse[]>([]);
   const [hot, setHot] = useState<TopicCount[]>([]);
+  const [todaySec, setTodaySec] = useState(0);
   const days = t('days', { returnObjects: true }) as string[];
 
   const load = useCallback(() => {
@@ -29,6 +32,7 @@ export default function CourseDetail() {
     listLectures(id).then(setLectures);
     upcomingExams(id).then(setExams);
     pastTopicCounts(id).then((m) => setHot((m.get(id) ?? []).slice(0, 6)));
+    focusByCourse(dayKey(new Date())).then((m) => setTodaySec(m.get(id) ?? 0));
   }, [id]);
   useFocusEffect(load);
 
@@ -68,7 +72,17 @@ export default function CourseDetail() {
       <Stack.Screen options={{ title: course.code }} />
       <T v="title">{course.title}</T>
       {course.lecturer && <T v="muted">{course.lecturer}</T>}
-      <Button label={t('lecture.capture')} onPress={capture} />
+      {course.kind === 'personal' && <T v="small">🎯 {t('personal.badge')}</T>}
+      {course.kind === 'personal' && course.daily_target_min != null && (
+        <Card style={{ gap: Space.xs }}>
+          <T v="small">{t('personal.todayProgress', { done: formatMinutes(todaySec), target: course.daily_target_min })}</T>
+          <View style={{ height: 8, borderRadius: 4, backgroundColor: c.chip, overflow: 'hidden' }}>
+            <View style={{ width: `${Math.min(100, (todaySec / 60 / course.daily_target_min) * 100)}%`, height: 8, backgroundColor: c.primary }} />
+          </View>
+        </Card>
+      )}
+      <Button label={`⏱ ${t('focus.startHere')}`} onPress={() => router.push({ pathname: '/focus', params: { courseId: course.id } })} />
+      <Button kind="ghost" label={course.kind === 'personal' ? t('personal.capture') : t('lecture.capture')} onPress={capture} />
       <View style={{ flexDirection: 'row', gap: Space.sm }}>
         <Button kind="ghost" label={t('tutor.open')} onPress={() => router.push(`/tutor/${course.id}`)} style={{ flex: 1, paddingHorizontal: Space.sm }} />
         <Button
@@ -118,6 +132,7 @@ export default function CourseDetail() {
       ))}
 
       {/* Past questions */}
+      {course.kind !== 'personal' && (<>
       <T v="heading">{t('past.section')}</T>
       {papers.length === 0 && <Empty text={t('past.empty')} />}
       {papers.map((p) => (
@@ -127,6 +142,7 @@ export default function CourseDetail() {
         </Card>
       ))}
       <Button kind="ghost" label={t('past.add')} onPress={addPast} />
+      </>)}
 
       {/* What past papers test most — these cards come up first and more often */}
       {hot.length > 0 && (
@@ -146,12 +162,14 @@ export default function CourseDetail() {
       )}
 
       {/* Timetable */}
+      {course.kind !== 'personal' && (<>
       <T v="heading">{t('courses.classes')}</T>
       {slots.length === 0 && <Empty text={t('courses.noClasses')} />}
       {slots.map((s) => (
         <SlotRow key={s.id} s={{ ...s, code: days[s.weekday] }} onPress={() => confirmSlotDelete(s)} />
       ))}
       <Button kind="ghost" label={t('courses.addClass')} onPress={() => router.push({ pathname: '/slot/new', params: { courseId: course.id } })} />
+      </>)}
       <Button label={t('common.delete')} kind="danger" onPress={confirmDelete} style={{ marginTop: Space.lg }} />
     </Screen>
   );

@@ -7,7 +7,9 @@ import { SlotRow } from '@/components/slot-row';
 import { Button, Card, Empty, Screen, T } from '@/components/ui';
 import { Space, useColors } from '@/constants/theme';
 import { daysUntil, ExamWithCourse, PlanTask, refreshAllPlans, upcomingExams } from '@/db/exams';
+import { setHabitDone } from '@/db/habits';
 import { setAnnouncementStatus } from '@/db/live';
+import { formatMinutes } from '@/lib/habits';
 import { TodayTask, todayTasks } from '@/db/today';
 import { openTask, useTaskLabel } from '@/lib/plan-ui';
 import { openLecture } from '@/db/lectures';
@@ -54,6 +56,8 @@ export default function Today() {
       case 'review': return x.done ? t('tasks.reviewDone', { count: x.reviewed }) : t('tasks.review', { count: x.due });
       case 'plan': return `${x.code} · ${label(asPlanTask(x))}`;
       case 'announcement': return t(x.ann_kind === 'assignment' ? 'tasks.assignment' : 'tasks.announcement', { code: x.code, detail: x.detail });
+      case 'goal': return t('tasks.goal', { title: x.title, done: formatMinutes(x.sec), target: x.target_min });
+      case 'habit': return `${x.icon} ${x.title}`;
     }
   };
 
@@ -71,6 +75,11 @@ export default function Today() {
         }
         await setAnnouncementStatus(x.announcement_id, 'added');
         return router.push({ pathname: '/exam/new', params: { courseId: x.course_id, kind: x.ann_kind, date: x.due_date ?? '', title: x.detail.slice(0, 60) } });
+      case 'goal': return router.push({ pathname: '/focus', params: { courseId: x.course_id } });
+      case 'habit':
+        await setHabitDone(x.habit_id, !x.done);
+        setChecklist(await todayTasks());
+        return;
     }
   };
 
@@ -130,6 +139,19 @@ export default function Today() {
           })}
         </>
       )}
+
+      <View style={{ flexDirection: 'row', gap: Space.sm }}>
+        <Card onPress={() => router.push('/focus')} style={{ flex: 1, gap: 2 }}>
+          <T style={{ fontSize: 24 }}>⏱</T>
+          <T v="body" style={{ fontWeight: '700' }}>{t('focus.title')}</T>
+          <T v="small">{t('focus.todayPitch')}</T>
+        </Card>
+        <Card onPress={() => router.push('/habits')} style={{ flex: 1, gap: 2 }}>
+          <T style={{ fontSize: 24 }}>🔥</T>
+          <T v="body" style={{ fontWeight: '700' }}>{t('habits.title')}</T>
+          <T v="small">{t('habits.todayPitch')}</T>
+        </Card>
+      </View>
 
       <Card onPress={() => router.push('/games')} style={{ flexDirection: 'row', alignItems: 'center', gap: Space.md }}>
         <T style={{ fontSize: 30 }}>🎮</T>
