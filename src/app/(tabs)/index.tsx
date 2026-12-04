@@ -131,6 +131,15 @@ export default function Today() {
         </>
       )}
 
+      <Card onPress={() => router.push('/games')} style={{ flexDirection: 'row', alignItems: 'center', gap: Space.md }}>
+        <T style={{ fontSize: 30 }}>🎮</T>
+        <View style={{ flex: 1 }}>
+          <T v="body" style={{ fontWeight: '700' }}>{t('games.title')}</T>
+          <T v="small">{t('games.todayPitch')}</T>
+        </View>
+        <T v="heading" style={{ color: c.primary }}>›</T>
+      </Card>
+
       <T v="heading">{t('today.classesToday')}</T>
       {slots.length === 0 ? (
         <Empty text={t('today.noClasses')} />

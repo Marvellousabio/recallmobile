@@ -80,6 +80,8 @@ export default function CourseDetail() {
         />
       </View>
 
+      <Button kind="ghost" label={`🎮 ${t('games.playCourse')}`} onPress={() => router.push({ pathname: '/games', params: { courseId: course.id } })} />
+
       {/* Tests & exams */}
       <T v="heading">{t('exam.section')}</T>
       {exams.map((e) => {

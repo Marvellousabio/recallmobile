@@ -59,6 +59,11 @@ function RootNav() {
         <Stack.Screen name="group/join" options={{ title: t('groups.join'), presentation: 'modal' }} />
         <Stack.Screen name="group/share" options={{ title: t('groups.shareLecture'), presentation: 'modal' }} />
         <Stack.Screen name="group/[id]" options={{ title: '' }} />
+        <Stack.Screen name="games/index" options={{ title: t('games.title') }} />
+        <Stack.Screen name="games/pair-up" options={{ title: t('games.pair-up.name') }} />
+        <Stack.Screen name="games/right-or-wrong" options={{ title: t('games.right-or-wrong.name') }} />
+        <Stack.Screen name="games/word-builder" options={{ title: t('games.word-builder.name') }} />
+        <Stack.Screen name="games/pattern-tap" options={{ title: t('games.pattern-tap.name') }} />
       </Stack.Protected>
     </Stack>
   );
