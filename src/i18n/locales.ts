@@ -61,7 +61,7 @@ const en = {
   },
   days: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
   daysShort: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
-  me: { title: 'Profile', language: 'Language', interests: 'Interests', analogies: 'Explain with my interests' },
+  me: { title: 'Profile', language: 'Language', interests: 'Interests', analogies: 'Explain with my interests', retention: 'How much to remember', retentionHint: 'Higher means more reviews each day. Before an exam, every card comes back in the last 3 days.' },
   progress: {
     title: 'Your progress',
     streak: 'day streak',
@@ -360,7 +360,7 @@ const pcm: Dict = {
   },
   days: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
   daysShort: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
-  me: { title: 'Profile', language: 'Language', interests: 'Wetin you like', analogies: 'Explain with wetin I like' },
+  me: { title: 'Profile', language: 'Language', interests: 'Wetin you like', analogies: 'Explain with wetin I like', retention: 'How much you wan remember', retentionHint: 'Higher mean more review every day. Before exam, every card go come back for the last 3 days.' },
   progress: {
     title: 'How you dey go',
     streak: 'days streak',
@@ -616,7 +616,7 @@ const yo: Dict = {
   },
   days: ['Àìkú', 'Ajé', 'Ìsẹ́gun', 'Ọjọ́rú', 'Ọjọ́bọ̀', 'Ẹtì', 'Àbámẹ́ta'],
   daysShort: ['Àìkú', 'Ajé', 'Ìsẹ́', 'Ọjọ́rú', 'Ọjọ́bọ̀', 'Ẹtì', 'Àbá'],
-  me: { title: 'Ìwífún mi', language: 'Èdè', interests: 'Ohun tí mo fẹ́ràn', analogies: 'Ṣàlàyé pẹ̀lú ohun tí mo fẹ́ràn' },
+  me: { title: 'Ìwífún mi', language: 'Èdè', interests: 'Ohun tí mo fẹ́ràn', analogies: 'Ṣàlàyé pẹ̀lú ohun tí mo fẹ́ràn', retention: 'Iye tí o fẹ́ rántí', retentionHint: 'Bí ó bá ga jù, àtúnyẹ̀wò máa pọ̀ sí i lójoojúmọ́. Ṣáájú ìdánwò, gbogbo káàdì yóò padà wá ní ọjọ́ mẹ́ta tó kẹ́yìn.' },
   progress: {
     title: 'Ìtẹ̀síwájú rẹ',
     streak: 'ọjọ́ léraléra',
@@ -872,7 +872,7 @@ const ha: Dict = {
   },
   days: ['Lahadi', 'Litinin', 'Talata', 'Laraba', 'Alhamis', 'Juma’a', 'Asabar'],
   daysShort: ['Lah', 'Lit', 'Tal', 'Lar', 'Alh', 'Jum', 'Asa'],
-  me: { title: 'Bayanaina', language: 'Harshe', interests: 'Abubuwan da nake so', analogies: 'Bayyana da abubuwan da nake so' },
+  me: { title: 'Bayanaina', language: 'Harshe', interests: 'Abubuwan da nake so', analogies: 'Bayyana da abubuwan da nake so', retention: 'Nawa kake son tunawa', retentionHint: 'Mafi girma yana nufin ƙarin bita kowace rana. Kafin jarrabawa, kowane kati zai dawo a kwanaki 3 na ƙarshe.' },
   progress: {
     title: 'Ci gabanka',
     streak: 'kwanaki a jere',
@@ -1128,7 +1128,7 @@ const ig: Dict = {
   },
   days: ['Ụka', 'Mọnde', 'Tuzde', 'Wenezde', 'Tọsde', 'Fraịde', 'Satọde'],
   daysShort: ['Ụka', 'Mọn', 'Tuz', 'Wen', 'Tọs', 'Fra', 'Sat'],
-  me: { title: 'Profaịlụ', language: 'Asụsụ', interests: 'Ihe m hụrụ n’anya', analogies: 'Kọwaa site n’ihe m hụrụ n’anya' },
+  me: { title: 'Profaịlụ', language: 'Asụsụ', interests: 'Ihe m hụrụ n’anya', analogies: 'Kọwaa site n’ihe m hụrụ n’anya', retention: 'Ole ihe ị chọrọ icheta', retentionHint: 'Ọ bụrụ na ọ dị elu, nyocha ga-adị ọtụtụ kwa ụbọchị. Tupu ule, kaadị ọ bụla ga-alọghachi n’ụbọchị 3 ikpeazụ.' },
   progress: {
     title: 'Ọganihu gị',
     streak: 'ụbọchị n’usoro',

@@ -8,6 +8,8 @@ import { getWifiOnly, setWifiOnly } from '@/lib/sync';
 import { useSync } from '@/state/sync';
 import { Space, useColors } from '@/constants/theme';
 import { saveProfile } from '@/db/repo';
+import { loadRetention, setRetention } from '@/db/study';
+import { RETENTION_OPTIONS } from '@/lib/exam-schedule';
 import { INTEREST_KEYS, LANGUAGES } from '@/i18n/locales';
 import { useApp } from '@/state/app';
 
@@ -17,9 +19,11 @@ export default function Me() {
   const { profile, refresh } = useApp();
   const s = useSync();
   const [wifiOnly, setWifi] = useState(false);
+  const [retention, setRet] = useState<number | null>(null);
   useFocusEffect(
     useCallback(() => {
       getWifiOnly().then(setWifi);
+      loadRetention().then(setRet);
       s.sync();
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []),
@@ -70,6 +74,19 @@ export default function Me() {
         <T v="body" style={{ flex: 1 }}>{t('me.analogies')}</T>
         <Switch value={profile.analogies_enabled} onValueChange={(v) => update({ analogies_enabled: v })} trackColor={{ true: c.primary }} />
       </View>
+
+      <T v="heading">{t('me.retention')}</T>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm }}>
+        {RETENTION_OPTIONS.map((r) => (
+          <Chip
+            key={r}
+            label={`${Math.round(r * 100)}%`}
+            selected={retention != null && Math.abs(retention - r) < 0.001}
+            onPress={async () => { setRet(r); await setRetention(r); }}
+          />
+        ))}
+      </View>
+      <T v="small">{t('me.retentionHint')}</T>
 
       <T v="heading">{t('account.backup')}</T>
       {!s.enabled ? (

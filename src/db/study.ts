@@ -1,9 +1,43 @@
 import { Card as FsrsCard, createEmptyCard, fsrs, Grade, Rating, State } from 'ts-fsrs';
 
-import { getDb, newId, now } from './index';
+import { capForExam, clampRetention, DEFAULT_RETENTION } from '@/lib/exam-schedule';
 
-/** 90% target retention; fuzz spreads reviews so they don't all land on one day. */
-const scheduler = fsrs({ request_retention: 0.9, enable_fuzz: true });
+import { getDb, newId, now } from './index';
+import { kvGet, kvSet } from './kv';
+
+/** Target retention (default 90%); fuzz spreads reviews so they don't all land on one day. */
+let retention = DEFAULT_RETENTION;
+let scheduler = fsrs({ request_retention: retention, enable_fuzz: true });
+
+export async function loadRetention(): Promise<number> {
+  const v = await kvGet('fsrs.retention');
+  retention = clampRetention(v == null ? null : Number(v));
+  scheduler = fsrs({ request_retention: retention, enable_fuzz: true });
+  return retention;
+}
+
+export async function setRetention(v: number) {
+  await kvSet('fsrs.retention', String(clampRetention(v)));
+  await loadRetention();
+}
+
+export const getRetention = () => retention;
+
+/** Next upcoming exam per course, cached so previews stay synchronous. */
+const nextExam = new Map<string, Date>();
+
+export async function loadExamDates(at = new Date()) {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ course_id: string; date: string }>(
+    `SELECT course_id, MIN(date) date FROM exams WHERE deleted = 0 AND date >= ? GROUP BY course_id`,
+    at.toISOString().slice(0, 10),
+  );
+  nextExam.clear();
+  // Exam dates are day-only; treat 08:00 local as the start.
+  for (const r of rows) nextExam.set(r.course_id, new Date(`${r.date.slice(0, 10)}T08:00:00`));
+}
+
+const examCap = (c: StudyCard, due: Date, at: Date) => capForExam(due, nextExam.get(c.course_id), at, c.id);
 
 export { Rating };
 
@@ -133,6 +167,7 @@ export async function dueByCourse(at = new Date()): Promise<DueByCourse[]> {
 }
 
 export async function dueCards(opts: { courseId?: string; lectureId?: string; limit?: number } = {}): Promise<StudyCard[]> {
+  await Promise.all([loadExamDates(), loadRetention()]);
   const db = await getDb();
   const where = ['c.due <= ?', 'co.deleted = 0'];
   const args: (string | number)[] = [new Date().toISOString()];
@@ -189,6 +224,7 @@ export async function courseMastery(courseId: string): Promise<{ total: number; 
 
 /** Weak cards for "fix weak spots" sessions, regardless of due date. */
 export async function weakCards(courseId: string, limit = 30): Promise<StudyCard[]> {
+  await Promise.all([loadExamDates(), loadRetention()]);
   const db = await getDb();
   return db.getAllAsync<StudyCard>(
     `SELECT * FROM cards WHERE course_id = ? AND (lapses > 0 OR (reps > 0 AND stability < 2) OR reps = 0)
@@ -218,16 +254,17 @@ function toFsrs(c: StudyCard): FsrsCard {
 export function previewIntervals(c: StudyCard, at = new Date()): Record<Grade, Date> {
   const p = scheduler.repeat(toFsrs(c), at);
   return {
-    [Rating.Again]: p[Rating.Again].card.due,
-    [Rating.Hard]: p[Rating.Hard].card.due,
-    [Rating.Good]: p[Rating.Good].card.due,
-    [Rating.Easy]: p[Rating.Easy].card.due,
+    [Rating.Again]: examCap(c, p[Rating.Again].card.due, at),
+    [Rating.Hard]: examCap(c, p[Rating.Hard].card.due, at),
+    [Rating.Good]: examCap(c, p[Rating.Good].card.due, at),
+    [Rating.Easy]: examCap(c, p[Rating.Easy].card.due, at),
   } as Record<Grade, Date>;
 }
 
 export async function reviewCard(c: StudyCard, rating: Grade, at = new Date()) {
   const db = await getDb();
   const { card } = scheduler.next(toFsrs(c), at, rating);
+  card.due = examCap(c, card.due, at);
   await db.withTransactionAsync(async () => {
     await db.runAsync(
       `UPDATE cards SET due = ?, stability = ?, difficulty = ?, elapsed_days = ?, scheduled_days = ?, learning_steps = ?,
