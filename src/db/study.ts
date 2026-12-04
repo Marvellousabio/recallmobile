@@ -66,7 +66,21 @@ export type StudyCard = {
   lapses: number;
   state: number;
   last_review: string | null;
+  source: string | null; // JSON CardSource
 };
+
+/** Where a card was taught: an audio asset + time, or a slide/photo asset + page. */
+export type CardSource = { asset_id: string; at_sec: number | null; page: number | null };
+
+export function parseSource(s: string | null): CardSource | null {
+  if (!s) return null;
+  try {
+    const v = JSON.parse(s);
+    return v && typeof v.asset_id === 'string' ? v : null;
+  } catch {
+    return null;
+  }
+}
 
 export type Question = {
   id: string;
@@ -102,7 +116,7 @@ export async function firstDueFor(lectureId: string): Promise<Date> {
 
 export async function saveStudyPack(
   pack: StudyPack,
-  cards: { id: string; course_id: string; topic: string | null; front: string; back: string }[],
+  cards: { id: string; course_id: string; topic: string | null; front: string; back: string; source?: CardSource | null }[],
   questions: { id: string; course_id: string; topic: string | null; question: string; options: string[]; answer_index: number; explanation: string; source?: string }[],
 ) {
   const db = await getDb();
@@ -121,9 +135,9 @@ export async function saveStudyPack(
     );
     for (const c of cards) {
       await db.runAsync(
-        `INSERT INTO cards (id, lecture_id, course_id, topic, front, back, due, state) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET topic = excluded.topic, front = excluded.front, back = excluded.back`,
-        c.id, pack.lecture_id, c.course_id, c.topic, c.front, c.back, due, empty.state,
+        `INSERT INTO cards (id, lecture_id, course_id, topic, front, back, due, state, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET topic = excluded.topic, front = excluded.front, back = excluded.back, source = excluded.source`,
+        c.id, pack.lecture_id, c.course_id, c.topic, c.front, c.back, due, empty.state, c.source ? JSON.stringify(c.source) : null,
       );
     }
     await db.runAsync('DELETE FROM questions WHERE lecture_id = ?', pack.lecture_id);

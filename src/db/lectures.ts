@@ -153,6 +153,14 @@ export async function listAssets(lectureId: string): Promise<Asset[]> {
   );
 }
 
+export async function getAsset(id: string): Promise<Asset | null> {
+  const db = await getDb();
+  return db.getFirstAsync<Asset>(
+    'SELECT id, lecture_id, kind, local_uri, name, mime, seq, size_bytes, duration_ms, upload_state FROM assets WHERE id = ?',
+    id,
+  );
+}
+
 export async function deleteAsset(asset: Asset) {
   const db = await getDb();
   try { new File(asset.local_uri).delete(); } catch { /* already gone */ }

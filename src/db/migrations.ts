@@ -238,4 +238,8 @@ export const MIGRATIONS: string[] = [
     UNIQUE (lecture_id, detail)
   );
   `,
+  // 8 — where each card was taught (JSON: { asset_id, at_sec, page })
+  `
+  ALTER TABLE cards ADD COLUMN source TEXT;
+  `,
 ];

@@ -69,7 +69,7 @@ export async function fetchStudyPack(lectureId: string) {
   const sb = supabase!;
   const [pack, cards, questions] = await Promise.all([
     sb.from('lecture_ai').select('*').eq('lecture_id', lectureId).single(),
-    sb.from('cards').select('id, course_id, topic, front, back').eq('lecture_id', lectureId),
+    sb.from('cards').select('id, course_id, topic, front, back, source').eq('lecture_id', lectureId),
     sb.from('questions').select('id, course_id, topic, question, options, answer_index, explanation, source').eq('lecture_id', lectureId),
   ]);
   if (pack.error) throw pack.error;

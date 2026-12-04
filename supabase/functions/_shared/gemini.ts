@@ -104,7 +104,8 @@ export async function transcribe(base64: string, mime: string, context: string):
     model: FAST_MODEL,
     system:
       'Transcribe the audio verbatim. The speakers are Nigerian and may mix English with Yoruba, Hausa, Igbo or Pidgin: keep the words as spoken. ' +
-      'Output only the transcript text, no timestamps, labels or commentary. If there is no speech, output a single dash.',
+      'Start a new paragraph at least every 30 seconds and begin each paragraph with its time offset as [mm:ss]. ' +
+      'Output only the transcript, no speaker labels or commentary. If there is no speech, output a single dash.',
     parts: [text(context), { type: 'audio', data: base64, mime_type: normaliseAudioMime(mime) }],
     maxTokens: 16000,
     thinking: 'minimal',

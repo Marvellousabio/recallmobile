@@ -6,6 +6,7 @@
 // Secrets (supabase secrets set ...): GEMINI_API_KEY, optional GEMINI_MODEL / GEMINI_FAST_MODEL. SUPABASE_URL / SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY are injected.
 
 import { gemini, GeminiError, MAIN_MODEL, Part, transcribe as geminiTranscribe } from '../_shared/gemini.ts';
+import { resolveSource } from '../_shared/source.ts';
 import { createClient, SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { z } from 'npm:zod@4.6.7';
 
@@ -40,6 +41,10 @@ const StudyPack = z.object({
       topic: z.string(),
       front: z.string().describe('A question or cue that forces recall'),
       back: z.string().describe('Concise answer'),
+      source: z
+        .string()
+        .nullable()
+        .describe('Where this was taught: "P2@04:30" = recording part 2 at the [04:30] mark, "S1#3" = attachment S1 page 3, "S1" = attachment S1, null if only from notes'),
     }),
   ),
   questions: z.array(
@@ -107,7 +112,9 @@ Deno.serve(async (req) => {
       await admin.from('transcripts').upsert({ asset_id: a.id, user_id: user.id, lecture_id, text });
       done.set(a.id, text);
     });
-    const transcript = audio.map((a, i) => `[Part ${i + 1}]\n${done.get(a.id) ?? ''}`).join('\n\n');
+    const transcript = audio.map((a, i) => `[Part P${i + 1}]\n${done.get(a.id) ?? ''}`).join('\n\n');
+    const partIds = audio.map((a) => a.id as string);
+    const attachmentIds: string[] = [];
 
     // ---------- 2. slides & photos as Gemini inline parts ----------
     const blocks: Part[] = [];
@@ -121,6 +128,8 @@ Deno.serve(async (req) => {
         continue;
       }
       const b64 = await downloadBase64(admin, a.storage_path);
+      attachmentIds.push(a.id);
+      blocks.push({ type: 'text', text: `Attachment S${attachmentIds.length}${a.name ? ` (${a.name})` : ''}:` });
       if (isPdf) {
         blocks.push({ type: 'document', data: b64, mime_type: 'application/pdf' });
       } else {
@@ -148,6 +157,7 @@ Deno.serve(async (req) => {
       'Transcripts come from classroom audio: expect noise, code-switching between English and local languages, and mis-heard words. Use the slides and notes to correct obvious transcription errors; never invent content that is not supported by the material.',
       'Lecturers often signal exam content ("this will come out", "take note", repetition, writing on the board). Capture these in `emphasised`.',
       'If the lecturer announces a test, exam or assignment (date, scope, what to submit), record it in `announcements`, resolving relative dates like "next Tuesday" from the lecture date.',
+      'For every flashcard set `source` to where it was taught: a recording part and the nearest [mm:ss] mark before it (e.g. "P2@04:30"), or an attachment and page (e.g. "S1#3"). Use null only when it came from the student notes.',
       'Flashcards: 10-25, one idea each, front phrased as a question that requires recall, back short. Cover definitions, formulas, processes and the emphasised items.',
       'Questions: 5-10 multiple-choice, exactly 4 options, one correct, plausible distractors, explanation says why the answer is right.',
       interests.length
@@ -195,7 +205,17 @@ Deno.serve(async (req) => {
       updated_at: new Date().toISOString(),
     });
     if (pack.flashcards.length)
-      await admin.from('cards').insert(pack.flashcards.map((c) => ({ ...c, user_id: user.id, lecture_id, course_id: courseId })));
+      await admin.from('cards').insert(
+        pack.flashcards.map((c) => ({
+          topic: c.topic,
+          front: c.front,
+          back: c.back,
+          source: resolveSource(c.source, partIds, attachmentIds),
+          user_id: user.id,
+          lecture_id,
+          course_id: courseId,
+        })),
+      );
     const validQs = pack.questions.filter((q) => q.options.length === 4 && q.answer_index >= 0 && q.answer_index < 4);
     if (validQs.length)
       await admin.from('questions').insert(validQs.map((q) => ({ ...q, user_id: user.id, lecture_id, course_id: courseId })));

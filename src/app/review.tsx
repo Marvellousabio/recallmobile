@@ -1,3 +1,4 @@
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -7,7 +8,8 @@ import type { Grade } from 'ts-fsrs';
 import { Button, Card, Screen, T } from '@/components/ui';
 import { Radius, Space, useColors } from '@/constants/theme';
 import { setTaskDone } from '@/db/exams';
-import { dueCards, formatInterval, previewIntervals, Rating, reviewCard, StudyCard, weakCards } from '@/db/study';
+import { Asset, getAsset } from '@/db/lectures';
+import { dueCards, formatInterval, parseSource, previewIntervals, Rating, reviewCard, StudyCard, weakCards } from '@/db/study';
 
 export default function Review() {
   const { courseId, lectureId, mode, taskId } = useLocalSearchParams<{
@@ -29,6 +31,41 @@ export default function Review() {
   const card = queue?.[0];
   const previews = useMemo(() => (card ? previewIntervals(card) : null), [card]);
 
+  // ---------- "where was this taught?" ----------
+  const source = useMemo(() => parseSource(card?.source ?? null), [card]);
+  const [loadedAsset, setLoadedAsset] = useState<Asset | null>(null);
+  const srcAsset = source && loadedAsset?.id === source.asset_id ? loadedAsset : null;
+  const player = useAudioPlayer(null);
+  const status = useAudioPlayerStatus(player);
+  useEffect(() => {
+    player.pause();
+    if (source) getAsset(source.asset_id).then(setLoadedAsset);
+  }, [source, player]);
+
+  const mmss = (sec: number) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+  const sourceLabel = (() => {
+    if (!source || !srcAsset) return null;
+    if (srcAsset.kind === 'audio')
+      return source.at_sec != null
+        ? t('source.audioAt', { part: srcAsset.seq + 1, time: mmss(source.at_sec) })
+        : t('source.audio', { part: srcAsset.seq + 1 });
+    const name = srcAsset.name ?? t('source.slides');
+    return source.page != null ? t('source.page', { name, page: source.page }) : t('source.file', { name });
+  })();
+
+  const openSource = async () => {
+    if (!source || !srcAsset) return;
+    if (srcAsset.kind === 'audio' && srcAsset.local_uri) {
+      if (status.playing) return player.pause();
+      player.replace({ uri: srcAsset.local_uri });
+      // Start a few seconds early so the sentence isn't cut off.
+      await player.seekTo(Math.max(0, (source.at_sec ?? 0) - 3));
+      player.play();
+      return;
+    }
+    router.push(`/lecture/${srcAsset.lecture_id}`);
+  };
+
   // Finishing a session completes the study-plan task that opened it.
   useEffect(() => {
     if (taskId && queue && queue.length === 0 && doneCount > 0) setTaskDone(taskId, true);
@@ -36,6 +73,7 @@ export default function Review() {
 
   const rate = async (r: Grade) => {
     if (!card) return;
+    player.pause();
     const updated = await reviewCard(card, r);
     setRevealed(false);
     setDoneCount((n) => n + 1);
@@ -76,6 +114,13 @@ export default function Review() {
             <>
               <View style={[styles.divider, { backgroundColor: c.border }]} />
               <T v="body">{card.back}</T>
+              {sourceLabel && (
+                <Pressable onPress={openSource} accessibilityRole="button" style={{ marginTop: Space.sm }}>
+                  <T v="small" style={{ color: c.primary, fontWeight: '600' }}>
+                    {srcAsset?.kind === 'audio' ? (status.playing ? '■ ' : '▶ ') : '📄 '}{sourceLabel}
+                  </T>
+                </Pressable>
+              )}
             </>
           ) : (
             <T v="small" style={{ textAlign: 'center', marginTop: Space.lg }}>{t('recall.thinkFirst')}</T>
