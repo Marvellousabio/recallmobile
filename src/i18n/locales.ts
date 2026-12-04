@@ -125,6 +125,7 @@ const en = {
     syncNow: 'Sync now',
     signOut: 'Sign out',
   },
+  grade: { speak: "🎙 Say it", stop: "■ Stop & check", check: "Check with AI", checking: "Checking…", score: "You recalled {{score}}%", offline: "No internet. Your answer is saved; check it when you are online.", "signed-out": "Sign in to have AI check your answer.", quota: "You have used this month’s free AI checks.", "not-ready": "This lecture’s study pack is not ready yet.", error: "Could not check your answer. Try again.", mic: "Allow the microphone to answer by voice." },
   recall: {
     title: 'Recall',
     cardsDue: '{{count}} cards to recall',
@@ -424,6 +425,7 @@ const pcm: Dict = {
     syncNow: 'Sync now',
     signOut: 'Sign out',
   },
+  grade: { speak: "🎙 Talk am", stop: "■ Stop make we check", check: "Make AI check am", checking: "E dey check…", score: "You remember {{score}}%", offline: "No network. We don save your answer; check am when network dey.", "signed-out": "Sign in make AI check your answer.", quota: "You don use this month free AI check finish.", "not-ready": "The lecture study pack never ready.", error: "We no fit check am. Try again.", mic: "Allow microphone to answer with voice." },
   recall: {
     title: 'Recall',
     cardsDue: '{{count}} cards to recall',
@@ -680,6 +682,7 @@ const yo: Dict = {
     syncNow: 'Múṣọ̀kan báyìí',
     signOut: 'Jáde',
   },
+  grade: { speak: "🎙 Sọ ọ́", stop: "■ Dúró kí o yẹ̀ ẹ́ wò", check: "Jẹ́ kí AI yẹ̀ ẹ́ wò", checking: "Ó ń yẹ̀ ẹ́ wò…", score: "O rántí {{score}}%", offline: "Kò sí íntánẹ́ẹ̀tì. A ti fi ìdáhùn rẹ pamọ́; yẹ̀ ẹ́ wò nígbà tí o bá wà lórí ayélujára.", "signed-out": "Wọlé kí AI lè yẹ ìdáhùn rẹ wò.", quota: "O ti lo àyẹ̀wò AI ọ̀fẹ́ oṣù yìí tán.", "not-ready": "Àkójọ ẹ̀kọ́ fún ìkẹ́kọ̀ọ́ yìí kò tíì ṣetán.", error: "A kò lè yẹ ìdáhùn rẹ wò. Gbìyànjú lẹ́ẹ̀kan sí i.", mic: "Gba gbohùngbohùn láàyè láti dáhùn pẹ̀lú ohùn." },
   recall: {
     title: 'Ìrántí',
     cardsDue: 'Káàdì {{count}} láti rántí',
@@ -936,6 +939,7 @@ const ha: Dict = {
     syncNow: 'Daidaita yanzu',
     signOut: 'Fita',
   },
+  grade: { speak: "🎙 Faɗa", stop: "■ Tsaya a duba", check: "Bari AI ya duba", checking: "Ana dubawa…", score: "Ka tuna {{score}}%", offline: "Babu intanet. An adana amsarka; duba ta idan kana kan layi.", "signed-out": "Shiga domin AI ya duba amsarka.", quota: "Ka gama duba-duban AI kyauta na wannan watan.", "not-ready": "Kayan karatun wannan lacca bai shirya ba tukuna.", error: "Ba a iya duba amsarka ba. Sake gwadawa.", mic: "Ba da izinin makirufo don amsa da murya." },
   recall: {
     title: 'Tunawa',
     cardsDue: 'Katuna {{count}} don tunawa',
@@ -1192,6 +1196,7 @@ const ig: Dict = {
     syncNow: 'Mekọrịta ugbu a',
     signOut: 'Pụọ',
   },
+  grade: { speak: "🎙 Kwuo ya", stop: "■ Kwụsị ka a lelee", check: "Ka AI lelee ya", checking: "Ọ na-elele…", score: "Ị chetara {{score}}%", offline: "Enweghị ịntanetị. Echekwala azịza gị; lelee ya mgbe ị nọ n’ịntanetị.", "signed-out": "Banye ka AI nwee ike ilele azịza gị.", quota: "Ị jirila nlele AI n’efu nke ọnwa a gwụchaa.", "not-ready": "Ngwugwu ọmụmụ nke nkuzi a adịbeghị njikere.", error: "Enweghị ike ilele azịza gị. Nwaa ọzọ.", mic: "Kwe ka igwe okwu rụọ ọrụ iji olu zaa." },
   recall: {
     title: 'Ncheta',
     cardsDue: 'Kaadị {{count}} iji cheta',

@@ -23,7 +23,9 @@ import {
   updateLecture,
 } from '@/db/lectures';
 import { countCards, getStudyPack, listQuestions, Question, saveRecallDump, StudyPack } from '@/db/study';
+import { useAnswerRecorder } from '@/hooks/use-answer-recorder';
 import { useLectureRecorder } from '@/hooks/use-lecture-recorder';
+import { gradeRecall, GradeResult, RecallGrade } from '@/lib/grade';
 import { scheduleQuickRecall } from '@/lib/reminders';
 import { ensureLocalFiles } from '@/lib/sync';
 import { useSync } from '@/state/sync';
@@ -38,6 +40,10 @@ export default function LectureCapture() {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [dump, setDump] = useState('');
   const [dumpSaved, setDumpSaved] = useState(false);
+  const answerRec = useAnswerRecorder();
+  const [grading, setGrading] = useState(false);
+  const [grade, setGrade] = useState<RecallGrade | null>(null);
+  const [gradeMsg, setGradeMsg] = useState<string | null>(null);
 
   useEffect(() => {
     getStudyPack(id).then(setPack);
@@ -153,6 +159,30 @@ export default function LectureCapture() {
       },
     ]);
 
+  const runGrade = async (answer: { text: string } | { audioUri: string }) => {
+    setGrading(true);
+    setGradeMsg(null);
+    const r: GradeResult = await gradeRecall(id, answer).catch((): GradeResult => ({ ok: false, reason: 'error' }));
+    setGrading(false);
+    if (!r.ok) { setGradeMsg(t(`grade.${r.reason}`)); return; }
+    setGrade(r.grade);
+    if ('audioUri' in answer && r.grade.transcript) {
+      const text = dump.trim() ? `${dump.trim()}\n${r.grade.transcript}` : r.grade.transcript;
+      setDump(text);
+      await saveRecallDump(id, text);
+      setDumpSaved(true);
+    }
+  };
+
+  const toggleVoice = async () => {
+    if (!answerRec.recording) {
+      if (!(await answerRec.start())) setGradeMsg(t('grade.mic'));
+      return;
+    }
+    const uri = await answerRec.stop();
+    if (uri) await runGrade({ audioUri: uri });
+  };
+
   if (!lecture) return null;
 
   const audio = assets.filter((a) => a.kind === 'audio');
@@ -192,6 +222,33 @@ export default function LectureCapture() {
             disabled={!dump.trim() || dumpSaved}
             onPress={async () => { await saveRecallDump(id, dump.trim()); setDumpSaved(true); }}
           />
+          {pack && (
+            <View style={{ flexDirection: 'row', gap: Space.sm }}>
+              <Button
+                kind="ghost"
+                label={answerRec.recording ? t('grade.stop') : t('grade.speak')}
+                disabled={grading}
+                onPress={toggleVoice}
+                style={{ flex: 1 }}
+              />
+              <Button
+                kind="ghost"
+                label={grading ? t('grade.checking') : t('grade.check')}
+                disabled={grading || answerRec.recording || !dump.trim()}
+                onPress={() => runGrade({ text: dump.trim() })}
+                style={{ flex: 1 }}
+              />
+            </View>
+          )}
+          {gradeMsg && <T v="small">{gradeMsg}</T>}
+          {grade && (
+            <View style={{ gap: Space.sm }}>
+              <T v="heading" style={{ color: grade.score >= 70 ? c.primary : c.accent }}>{t('grade.score', { score: grade.score })}</T>
+              <T v="body">{grade.feedback}</T>
+              {grade.covered.map((k, i) => <T key={`c${i}`} v="small">✓ {k}</T>)}
+              {grade.missed.map((k, i) => <T key={`m${i}`} v="small">✗ {k}</T>)}
+            </View>
+          )}
         </Card>
       )}
 
