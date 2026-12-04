@@ -29,6 +29,7 @@ const en = {
   live: { title: "Live notes", toggle: "Explain as I record", hint: "Every 2 minutes AI explains what the lecturer is saying. Uses data (about 11 MB an hour).", thinking: "Explaining the last part…", offline: "No internet. Recording continues; explanations resume when you are online.", "signed-out": "Sign in to get live explanations.", quota: "You have used this month’s free live classes.", error: "Could not explain that part. Recording continues.", ann_test: "Test announced", ann_exam: "Exam announced", ann_assignment: "Assignment given", addToCalendar: "Add to my tests", dismiss: "Not needed", gotIt: "Got it" },
   tasks: { title: "Today’s tasks", empty: "Nothing planned for today. Add your timetable to get started.", progress: "{{done}} of {{total}} done", class: "{{code}} class at {{time}}: capture notes, photos or audio", quickRecall: "Quick recall for {{code}}", review: "Review {{count}} cards", reviewDone: "Reviewed {{count}} cards today", announcement: "{{code}}: add to your tests: {{detail}}", assignment: "{{code}} assignment: {{detail}}" },
   source: { audio: "Hear it: recording part {{part}}", audioAt: "Hear it: recording part {{part}} at {{time}}", page: "{{name}}, page {{page}}", file: "{{name}}", slides: "Slides" },
+  hot: { title: "Often tested", body: "From your past questions. Cards on these topics come up first and a little more often.", often: "often tested" },
   today: {
     greeting: 'Hello, {{name}}',
     classesToday: "Today's classes",
@@ -332,6 +333,7 @@ const pcm: Dict = {
   live: { title: "Live notes", toggle: "Explain am as I dey record", hint: "Every 2 minutes AI go explain wetin lecturer dey talk. E go use data (like 11 MB for one hour).", thinking: "E dey explain the last part…", offline: "No network. Recording still dey go; explanation go continue when network come.", "signed-out": "Sign in make you get live explanation.", quota: "You don use this month free live class finish.", error: "We no fit explain that part. Recording still dey go.", ann_test: "Lecturer announce test", ann_exam: "Lecturer announce exam", ann_assignment: "Assignment don land", addToCalendar: "Add am to my tests", dismiss: "I no need am", gotIt: "I don hear" },
   tasks: { title: "Wetin you go do today", empty: "Nothing dey for today. Add your timetable make we start.", progress: "{{done}} out of {{total}} don finish", class: "{{code}} class for {{time}}: snap, write or record", quickRecall: "Quick recall for {{code}}", review: "Review {{count}} cards", reviewDone: "You don review {{count}} cards today", announcement: "{{code}}: add am to your tests: {{detail}}", assignment: "{{code}} assignment: {{detail}}" },
   source: { audio: "Hear am: recording part {{part}}", audioAt: "Hear am: recording part {{part}} for {{time}}", page: "{{name}}, page {{page}}", file: "{{name}}", slides: "Slides" },
+  hot: { title: "Dem dey always ask am", body: "From your past questions. Cards for these topics go show first and come back more.", often: "dem dey always ask am" },
   today: {
     greeting: 'How far, {{name}}',
     classesToday: 'Class wey you get today',
@@ -592,6 +594,7 @@ const yo: Dict = {
   live: { title: "Àkọsílẹ̀ láàyè", toggle: "Ṣàlàyé bí mo ṣe ń gbà sílẹ̀", hint: "Ní ìṣẹ́jú méjì méjì, AI yóò ṣàlàyé ohun tí olùkọ́ ń sọ. Ó ń lo dátà (bíi 11 MB ní wákàtí kan).", thinking: "Ó ń ṣàlàyé apá tó kẹ́yìn…", offline: "Kò sí íntánẹ́ẹ̀tì. Ìgbàsílẹ̀ ń bá a lọ; àlàyé yóò tún bẹ̀rẹ̀ nígbà tí o bá wà lórí ayélujára.", "signed-out": "Wọlé láti gba àlàyé láàyè.", quota: "O ti lo àwọn kíláàsì láàyè ọ̀fẹ́ oṣù yìí tán.", error: "A kò lè ṣàlàyé apá yẹn. Ìgbàsílẹ̀ ń bá a lọ.", ann_test: "Wọ́n kéde ìdánwò kékeré", ann_exam: "Wọ́n kéde ìdánwò", ann_assignment: "Wọ́n fún yín ní iṣẹ́ àṣetiléwá", addToCalendar: "Fi kún àwọn ìdánwò mi", dismiss: "Kò pọndandan", gotIt: "Ó yé mi" },
   tasks: { title: "Iṣẹ́ òní", empty: "Kò sí nǹkan fún òní. Fi àkókò kíláàsì rẹ kún un láti bẹ̀rẹ̀.", progress: "{{done}} nínú {{total}} ti parí", class: "Kíláàsì {{code}} ní {{time}}: ya fọ́tò, kọ àkọsílẹ̀ tàbí gba ohùn sílẹ̀", quickRecall: "Ìrántí kíákíá fún {{code}}", review: "Ṣàtúnyẹ̀wò káàdì {{count}}", reviewDone: "O ti ṣàtúnyẹ̀wò káàdì {{count}} lónìí", announcement: "{{code}}: fi kún àwọn ìdánwò rẹ: {{detail}}", assignment: "Iṣẹ́ àṣetiléwá {{code}}: {{detail}}" },
   source: { audio: "Gbọ́ ọ: ìgbàsílẹ̀ apá {{part}}", audioAt: "Gbọ́ ọ: ìgbàsílẹ̀ apá {{part}} ní {{time}}", page: "{{name}}, ojú-ìwé {{page}}", file: "{{name}}", slides: "Àwọn síláìdì" },
+  hot: { title: "Wọ́n máa ń bi í", body: "Láti inú àwọn ìbéèrè àtijọ́ rẹ. Káàdì lórí àwọn kókó yìí yóò kọ́kọ́ jáde, wọn yóò sì máa padà wá síi.", often: "wọ́n máa ń bi í" },
   today: {
     greeting: 'Báwo ni, {{name}}',
     classesToday: 'Kíláàsì òní',
@@ -852,6 +855,7 @@ const ha: Dict = {
   live: { title: "Bayanai kai tsaye", toggle: "Yi bayani yayin da nake ɗauka", hint: "Kowane minti 2 AI zai bayyana abin da malami ke faɗa. Yana amfani da data (kusan 11 MB a awa ɗaya).", thinking: "Ana bayyana sashen ƙarshe…", offline: "Babu intanet. Ɗaukar sauti na ci gaba; bayani zai dawo idan kana kan layi.", "signed-out": "Shiga domin samun bayani kai tsaye.", quota: "Ka gama azuzuwan kai tsaye kyauta na wannan watan.", error: "Ba a iya bayyana wannan sashe ba. Ɗaukar sauti na ci gaba.", ann_test: "An sanar da gwaji", ann_exam: "An sanar da jarrabawa", ann_assignment: "An bayar da aikin gida", addToCalendar: "Ƙara cikin gwaje-gwajena", dismiss: "Ba na buƙata", gotIt: "Na gane" },
   tasks: { title: "Ayyukan yau", empty: "Babu komai yau. Ƙara jadawalin azuzuwanka don farawa.", progress: "{{done}} cikin {{total}} an gama", class: "Ajin {{code}} da {{time}}: ɗauki hoto, rubuta ko naɗa sauti", quickRecall: "Tunawa da sauri don {{code}}", review: "Yi bitar katuna {{count}}", reviewDone: "Ka yi bitar katuna {{count}} yau", announcement: "{{code}}: ƙara cikin gwaje-gwajenka: {{detail}}", assignment: "Aikin gida na {{code}}: {{detail}}" },
   source: { audio: "Saurara: rikodi sashe {{part}}", audioAt: "Saurara: rikodi sashe {{part}} a {{time}}", page: "{{name}}, shafi {{page}}", file: "{{name}}", slides: "Silaidi" },
+  hot: { title: "Ana yawan tambaya", body: "Daga tsofaffin tambayoyinka. Katunan waɗannan batutuwa za su fara fitowa kuma su ƙara dawowa.", often: "ana yawan tambaya" },
   today: {
     greeting: 'Sannu, {{name}}',
     classesToday: 'Azuzuwan yau',
@@ -1112,6 +1116,7 @@ const ig: Dict = {
   live: { title: "Ndetu ozugbo", toggle: "Kọwaa ka m na-edekọ", hint: "Kwa nkeji 2 AI ga-akọwa ihe onye nkuzi na-ekwu. Ọ na-eji data (ihe dịka 11 MB kwa awa).", thinking: "Ọ na-akọwa akụkụ ikpeazụ…", offline: "Enweghị ịntanetị. Ndekọ na-aga n’ihu; nkọwa ga-amalite ọzọ mgbe ị nọ n’ịntanetị.", "signed-out": "Banye ka ị nweta nkọwa ozugbo.", quota: "Ị jirila klaasị ozugbo n’efu nke ọnwa a gwụchaa.", error: "Enweghị ike ịkọwa akụkụ ahụ. Ndekọ na-aga n’ihu.", ann_test: "A mara ọkwa ule", ann_exam: "A mara ọkwa ule ikpeazụ", ann_assignment: "E nyere ọrụ ụlọ", addToCalendar: "Tinye n’ule m", dismiss: "Achọghị m ya", gotIt: "Aghọtara m" },
   tasks: { title: "Ọrụ taa", empty: "Ọ dịghị ihe maka taa. Tinye usoro klaasị gị ka ịmalite.", progress: "{{done}} n’ime {{total}} emechaala", class: "Klaasị {{code}} na {{time}}: see foto, dee ndetu ma ọ bụ dekọọ olu", quickRecall: "Ncheta ngwa ngwa maka {{code}}", review: "Nyochaa kaadị {{count}}", reviewDone: "Ị nyochala kaadị {{count}} taa", announcement: "{{code}}: tinye n’ule gị: {{detail}}", assignment: "Ọrụ ụlọ {{code}}: {{detail}}" },
   source: { audio: "Gee ya: ndekọ akụkụ {{part}}", audioAt: "Gee ya: ndekọ akụkụ {{part}} na {{time}}", page: "{{name}}, peeji {{page}}", file: "{{name}}", slides: "Slaịdị" },
+  hot: { title: "A na-ajụkarị ya", body: "Site n’ajụjụ ochie gị. Kaadị maka isiokwu ndị a ga-ebu ụzọ pụta ma na-alọghachi ọtụtụ ugboro.", often: "a na-ajụkarị ya" },
   today: {
     greeting: 'Ndewo, {{name}}',
     classesToday: 'Klas taa',

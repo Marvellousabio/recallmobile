@@ -9,6 +9,8 @@ import { Space, useColors } from '@/constants/theme';
 import { daysUntil, ExamWithCourse, upcomingExams } from '@/db/exams';
 import { addPastPaper, formatDuration, LectureSummary, listLectures, openLecture } from '@/db/lectures';
 import { Course, deleteCourse, deleteSlot, getCourse, listSlots, SlotWithCourse } from '@/db/repo';
+import { pastTopicCounts } from '@/db/study';
+import { TopicCount } from '@/lib/hot-topics';
 
 export default function CourseDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -18,6 +20,7 @@ export default function CourseDetail() {
   const [slots, setSlots] = useState<SlotWithCourse[]>([]);
   const [lectures, setLectures] = useState<LectureSummary[]>([]);
   const [exams, setExams] = useState<ExamWithCourse[]>([]);
+  const [hot, setHot] = useState<TopicCount[]>([]);
   const days = t('days', { returnObjects: true }) as string[];
 
   const load = useCallback(() => {
@@ -25,6 +28,7 @@ export default function CourseDetail() {
     listSlots(id).then(setSlots);
     listLectures(id).then(setLectures);
     upcomingExams(id).then(setExams);
+    pastTopicCounts(id).then((m) => setHot((m.get(id) ?? []).slice(0, 6)));
   }, [id]);
   useFocusEffect(load);
 
@@ -121,6 +125,23 @@ export default function CourseDetail() {
         </Card>
       ))}
       <Button kind="ghost" label={t('past.add')} onPress={addPast} />
+
+      {/* What past papers test most — these cards come up first and more often */}
+      {hot.length > 0 && (
+        <Card style={{ gap: Space.sm }}>
+          <T v="heading">🔥 {t('hot.title')}</T>
+          <T v="small">{t('hot.body')}</T>
+          {hot.map((h) => (
+            <View key={h.topic} style={{ flexDirection: 'row', alignItems: 'center', gap: Space.sm }}>
+              <T v="body" style={{ flex: 1 }}>{h.topic}</T>
+              <View style={{ width: 80, height: 6, borderRadius: 3, backgroundColor: c.border }}>
+                <View style={{ width: `${Math.round((h.count / hot[0].count) * 100)}%`, height: 6, borderRadius: 3, backgroundColor: c.accent }} />
+              </View>
+              <T v="small" style={{ minWidth: 24, textAlign: 'right' }}>{h.count}</T>
+            </View>
+          ))}
+        </Card>
+      )}
 
       {/* Timetable */}
       <T v="heading">{t('courses.classes')}</T>

@@ -9,7 +9,8 @@ import { Button, Card, Screen, T } from '@/components/ui';
 import { Radius, Space, useColors } from '@/constants/theme';
 import { setTaskDone } from '@/db/exams';
 import { Asset, getAsset } from '@/db/lectures';
-import { dueCards, formatInterval, parseSource, previewIntervals, Rating, reviewCard, StudyCard, weakCards } from '@/db/study';
+import { HOT } from '@/lib/hot-topics';
+import { cardHeat, dueCards, formatInterval, parseSource, previewIntervals, Rating, reviewCard, StudyCard, weakCards } from '@/db/study';
 
 export default function Review() {
   const { courseId, lectureId, mode, taskId } = useLocalSearchParams<{
@@ -108,7 +109,11 @@ export default function Review() {
       <T v="small">{t('recall.left', { count: queue.length })}</T>
       <Pressable onPress={() => setRevealed(true)} accessibilityRole="button" accessibilityHint={t('recall.tapToReveal')}>
         <Card style={styles.card}>
-          {card.topic && <T v="small" style={{ color: c.accent }}>{card.topic}</T>}
+          {card.topic && (
+            <T v="small" style={{ color: c.accent }}>
+              {card.topic}{cardHeat(card) >= HOT ? `  ·  🔥 ${t('hot.often')}` : ''}
+            </T>
+          )}
           <T v="heading" style={styles.front}>{card.front}</T>
           {revealed ? (
             <>

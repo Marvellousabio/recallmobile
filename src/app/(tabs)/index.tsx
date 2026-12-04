@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { SlotRow } from '@/components/slot-row';
 import { Button, Card, Empty, Screen, T } from '@/components/ui';
 import { Space, useColors } from '@/constants/theme';
-import { daysUntil, ExamWithCourse, PlanTask, refreshAllPlans, todaysTasks, upcomingExams } from '@/db/exams';
+import { daysUntil, ExamWithCourse, PlanTask, refreshAllPlans, upcomingExams } from '@/db/exams';
 import { setAnnouncementStatus } from '@/db/live';
 import { TodayTask, todayTasks } from '@/db/today';
 import { openTask, useTaskLabel } from '@/lib/plan-ui';
@@ -23,7 +23,6 @@ export default function Today() {
   const [slots, setSlots] = useState<SlotWithCourse[]>([]);
   const [due, setDue] = useState<DueByCourse[]>([]);
   const [exams, setExams] = useState<ExamWithCourse[]>([]);
-  const [tasks, setTasks] = useState<Awaited<ReturnType<typeof todaysTasks>>>([]);
   const [checklist, setChecklist] = useState<TodayTask[]>([]);
   const c = useColors();
   const label = useTaskLabel();
@@ -38,7 +37,6 @@ export default function Today() {
       (async () => {
         await refreshAllPlans(); // new lectures, missed days → plans stay current
         setExams(await upcomingExams());
-        setTasks(await todaysTasks());
         setChecklist(await todayTasks());
       })();
     }, [today, aiTick]), // eslint-disable-line react-hooks/exhaustive-deps
@@ -119,22 +117,14 @@ export default function Today() {
         <>
           <T v="heading">{t('plan.todaysPlan')}</T>
           {exams.map((e) => {
-            const mine = tasks.filter((tk) => tk.exam_id === e.id);
             const left = daysUntil(e.date);
             return (
-              <Card key={e.id} style={{ gap: Space.sm }}>
+              <Card key={e.id}>
                 <Pressable onPress={() => router.push(`/exam/${e.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: Space.sm }}>
                   <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: e.color }} />
                   <T v="body" style={{ fontWeight: '700', flex: 1 }}>{e.code} · {e.title || (e.kind === 'exam' ? t('exam.exam') : t('exam.test'))}</T>
                   <T v="small" style={{ color: c.accent, fontWeight: '700' }}>{left === 0 ? t('plan.today') : t('exam.inDays', { count: left })}</T>
                 </Pressable>
-                {mine.length === 0 && <T v="small">{t('plan.restDay')}</T>}
-                {mine.map((tk) => (
-                  <Pressable key={tk.id} onPress={() => openTask(tk, tk.course_id)} style={{ flexDirection: 'row', gap: Space.sm, alignItems: 'center' }}>
-                    <T style={{ color: tk.done ? c.primary : c.muted }}>{tk.done ? '✓' : '○'}</T>
-                    <T v="body" style={{ flex: 1, color: tk.done ? c.muted : c.text, textDecorationLine: tk.done ? 'line-through' : 'none' }}>{label(tk)}</T>
-                  </Pressable>
-                ))}
               </Card>
             );
           })}

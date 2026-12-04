@@ -1,6 +1,7 @@
 import { Card as FsrsCard, createEmptyCard, fsrs, Grade, Rating, State } from 'ts-fsrs';
 
 import { capForExam, clampRetention, DEFAULT_RETENTION } from '@/lib/exam-schedule';
+import { tightenForHeat, TopicCount, topicHeat } from '@/lib/hot-topics';
 
 import { getDb, newId, now } from './index';
 import { kvGet, kvSet } from './kv';
@@ -37,7 +38,38 @@ export async function loadExamDates(at = new Date()) {
   for (const r of rows) nextExam.set(r.course_id, new Date(`${r.date.slice(0, 10)}T08:00:00`));
 }
 
-const examCap = (c: StudyCard, due: Date, at: Date) => capForExam(due, nextExam.get(c.course_id), at, c.id);
+/** Past-paper topic counts per course, cached so previews stay synchronous. */
+const pastTopics = new Map<string, TopicCount[]>();
+
+/** How often each topic shows up in a course's past question papers, most tested first. */
+export async function pastTopicCounts(courseId?: string): Promise<Map<string, TopicCount[]>> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ course_id: string; topic: string; n: number }>(
+    `SELECT q.course_id, q.topic, COUNT(*) n FROM questions q JOIN lectures l ON l.id = q.lecture_id
+     WHERE q.source = 'past' AND q.topic IS NOT NULL AND l.deleted = 0 ${courseId ? 'AND q.course_id = ?' : ''}
+     GROUP BY q.course_id, q.topic ORDER BY n DESC`,
+    ...(courseId ? [courseId] : []),
+  );
+  const out = new Map<string, TopicCount[]>();
+  for (const r of rows) out.set(r.course_id, [...(out.get(r.course_id) ?? []), { topic: r.topic, count: r.n }]);
+  return out;
+}
+
+export async function loadPastTopics() {
+  const m = await pastTopicCounts();
+  pastTopics.clear();
+  for (const [k, v] of m) pastTopics.set(k, v);
+}
+
+/** 0..1: how often this card's topic is examined in this course's past papers. */
+export const cardHeat = (c: Pick<StudyCard, 'course_id' | 'topic'>) => topicHeat(c.topic, pastTopics.get(c.course_id) ?? []);
+
+const examCap = (c: StudyCard, due: Date, at: Date) =>
+  capForExam(tightenForHeat(due, at, cardHeat(c)), nextExam.get(c.course_id), at, c.id);
+
+/** Frequently tested topics first; otherwise keep the original order. */
+const hotFirst = (cards: StudyCard[]) =>
+  cards.map((c, i) => ({ c, i, h: cardHeat(c) })).sort((a, b) => b.h - a.h || a.i - b.i).map((x) => x.c);
 
 export { Rating };
 
@@ -181,16 +213,16 @@ export async function dueByCourse(at = new Date()): Promise<DueByCourse[]> {
 }
 
 export async function dueCards(opts: { courseId?: string; lectureId?: string; limit?: number } = {}): Promise<StudyCard[]> {
-  await Promise.all([loadExamDates(), loadRetention()]);
+  await Promise.all([loadExamDates(), loadRetention(), loadPastTopics()]);
   const db = await getDb();
   const where = ['c.due <= ?', 'co.deleted = 0'];
   const args: (string | number)[] = [new Date().toISOString()];
   if (opts.courseId) { where.push('c.course_id = ?'); args.push(opts.courseId); }
   if (opts.lectureId) { where.length = 1; where[0] = 'c.lecture_id = ?'; args[0] = opts.lectureId; } // lecture review = all its cards
-  return db.getAllAsync<StudyCard>(
+  return hotFirst(await db.getAllAsync<StudyCard>(
     `SELECT c.* FROM cards c JOIN courses co ON co.id = c.course_id WHERE ${where.join(' AND ')} ORDER BY c.due LIMIT ?`,
     ...args, opts.limit ?? 50,
-  );
+  ));
 }
 
 export async function listQuestions(lectureId: string): Promise<Question[]> {
@@ -238,13 +270,13 @@ export async function courseMastery(courseId: string): Promise<{ total: number; 
 
 /** Weak cards for "fix weak spots" sessions, regardless of due date. */
 export async function weakCards(courseId: string, limit = 30): Promise<StudyCard[]> {
-  await Promise.all([loadExamDates(), loadRetention()]);
+  await Promise.all([loadExamDates(), loadRetention(), loadPastTopics()]);
   const db = await getDb();
-  return db.getAllAsync<StudyCard>(
+  return hotFirst(await db.getAllAsync<StudyCard>(
     `SELECT * FROM cards WHERE course_id = ? AND (lapses > 0 OR (reps > 0 AND stability < 2) OR reps = 0)
      ORDER BY lapses DESC, stability ASC LIMIT ?`,
     courseId, limit,
-  );
+  ));
 }
 
 // ---------- reviewing (FSRS) ----------
