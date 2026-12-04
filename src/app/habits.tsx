@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, Card, Chip, Empty, Field, Screen, T } from '@/components/ui';
 import { Radius, Space, useColors } from '@/constants/theme';
 import { addHabit, archiveHabit, HabitStatus, listHabits, setHabitDone } from '@/db/habits';
+import { guardSupported } from '@/lib/app-guard';
 import { HABIT_SUGGESTIONS, HabitKind } from '@/lib/habits';
 
 const REMINDERS: (number | null)[] = [null, 7 * 60, 12 * 60, 18 * 60, 21 * 60];
@@ -52,6 +53,13 @@ export default function Habits() {
     <Screen>
       <T v="title">{t('habits.title')}</T>
       <T v="muted">{t('habits.intro')}</T>
+
+      {guardSupported && (
+        <Card onPress={() => router.push('/screen-time')} style={{ gap: 2 }}>
+          <T v="body" style={{ fontWeight: '600' }}>📱 {t('guard.title')}</T>
+          <T v="small">{t('guard.fromHabits')}</T>
+        </Card>
+      )}
 
       {habits.length === 0 && !adding && <Empty text={t('habits.empty')} />}
 

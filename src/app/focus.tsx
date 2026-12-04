@@ -1,20 +1,21 @@
 import * as Notifications from 'expo-notifications';
 import { router, useLocalSearchParams, useNavigation, usePreventRemove } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState, StyleSheet, View } from 'react-native';
+import { Alert, AppState, StyleSheet, Switch, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Card, Chip, Screen, T } from '@/components/ui';
 import { Space, useColors } from '@/constants/theme';
 import { endFocus, startFocus } from '@/db/focus';
 import { Course, listCourses } from '@/db/repo';
+import { blockState, getBlockedList, guardSupported, permissions, startBlocking, stopBlocking } from '@/lib/app-guard';
 import { focusedSeconds, formatMinutes } from '@/lib/habits';
 
 const LENGTHS = [15, 25, 45, 60];
 const nowMs = () => Date.now();
 
 type Phase = 'setup' | 'running' | 'done';
-type Result = { focusedSec: number; leftCount: number; completed: boolean };
+type Result = { focusedSec: number; leftCount: number; completed: boolean; blockedTries: number };
 
 /**
  * A focus session: a countdown that only counts time spent in Recall.
@@ -36,16 +37,28 @@ export default function Focus() {
 
   const session = useRef<{ id: string; startedAt: number; endsAt: number; awayMs: number; awaySince: number | null; endNotif: string | null } | null>(null);
 
-  useEffect(() => { listCourses().then(setCourses); }, []);
+  // Block distracting apps (Android, once set up on the Screen time page).
+  const [guardReady, setGuardReady] = useState(false);
+  const [blockApps, setBlockApps] = useState(true);
+  useEffect(() => {
+    listCourses().then(setCourses);
+    if (!guardSupported) return;
+    getBlockedList().then((l) => {
+      const p = permissions();
+      setGuardReady(p.usage && p.overlay && !!l?.length);
+    });
+  }, []);
 
   const finish = useCallback(async (completed: boolean) => {
     const s = session.current;
     if (!s) return;
     session.current = null;
     if (s.endNotif) Notifications.cancelScheduledNotificationAsync(s.endNotif).catch(() => {});
+    const blockedTries = blockState()?.attempts ?? 0;
+    stopBlocking();
     const end = Math.min(nowMs(), s.endsAt);
     const away = s.awayMs + (s.awaySince != null ? end - s.awaySince : 0);
-    const r = { focusedSec: focusedSeconds(s.startedAt, end, away), leftCount, completed };
+    const r = { focusedSec: focusedSeconds(s.startedAt, end, away), leftCount, completed, blockedTries };
     await endFocus(s.id, r);
     setResult(r);
     setPhase('done');
@@ -61,6 +74,7 @@ export default function Focus() {
       content: { title: t('focus.doneNotifTitle'), body: t('focus.doneNotifBody', { name }), data: { url: '/focus' } },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(endsAt), channelId: 'recall' },
     }).catch(() => null);
+    if (guardReady && blockApps) await startBlocking(endsAt, { title: t('guard.notifTitle'), body: t('guard.notifBody') });
     session.current = { id, startedAt, endsAt, awayMs: 0, awaySince: null, endNotif };
     setSpan({ startedAt, endsAt });
     setClock(startedAt);
@@ -133,6 +147,23 @@ export default function Focus() {
           ))}
         </View>
 
+        {guardSupported && (
+          guardReady ? (
+            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: Space.md }}>
+              <View style={{ flex: 1 }}>
+                <T v="body" style={{ fontWeight: '600' }}>🛡 {t('guard.duringFocus')}</T>
+                <T v="small">{t('guard.duringFocusHint')}</T>
+              </View>
+              <Switch value={blockApps} onValueChange={setBlockApps} trackColor={{ true: c.primary }} />
+            </Card>
+          ) : (
+            <Card onPress={() => router.push('/screen-time')} style={{ gap: Space.xs }}>
+              <T v="body" style={{ fontWeight: '600' }}>🛡 {t('guard.setupInFocus')}</T>
+              <T v="small">{t('guard.setupInFocusHint')}</T>
+            </Card>
+          )
+        )}
+
         <Card style={{ gap: Space.xs }}>
           <T v="body" style={{ fontWeight: '600' }}>📵 {t('focus.tipTitle')}</T>
           <T v="small">{t('focus.tipBody')}</T>
@@ -153,6 +184,7 @@ export default function Focus() {
           <T v="small" style={{ color: result.leftCount ? c.accent : c.primary }}>
             {result.leftCount ? t('focus.leftCount', { count: result.leftCount }) : t('focus.noLeaving')}
           </T>
+          {result.blockedTries > 0 && <T v="small" style={{ color: c.accent }}>{t('guard.attempts', { count: result.blockedTries })}</T>}
         </Card>
         {courseId && (
           <Button label={t('focus.reviewNow')} onPress={() => router.replace({ pathname: '/review', params: { courseId } })} />

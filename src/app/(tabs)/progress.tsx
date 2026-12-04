@@ -7,6 +7,7 @@ import { Button, Card, Empty, Screen, T } from '@/components/ui';
 import { Space, useColors } from '@/constants/theme';
 import { FocusOverview, focusOverview } from '@/db/focus';
 import { CourseProgress, courseProgress, overview, Overview } from '@/db/progress';
+import { guardSupported } from '@/lib/app-guard';
 import { formatMinutes } from '@/lib/habits';
 
 export default function Progress() {
@@ -93,6 +94,7 @@ export default function Progress() {
           ))}
           <T v="small">{t('progress.appToday', { time: formatMinutes(focus.appToday) })}</T>
           <Button kind="ghost" label={t('focus.start')} onPress={() => router.push('/focus')} />
+          {guardSupported && <Button kind="ghost" label={`📱 ${t('guard.title')}`} onPress={() => router.push('/screen-time')} />}
         </Card>
       )}
 
