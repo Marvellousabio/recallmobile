@@ -22,8 +22,8 @@ Nigerian university students. Android-first, low-end phones, expensive/unreliabl
 | Local DB | SQLite (expo-sqlite) + Drizzle ORM |
 | Sync | Local-first sync to Postgres (PowerSync or custom outbox/changelog) |
 | Backend | Supabase (Postgres, Auth, Storage, Edge Functions) |
-| AI | Claude (latest Sonnet for generation/tutor, Haiku for cheap tasks) |
-| Speech-to-text | Hosted STT with Nigerian-English support (evaluate Whisper-class vs. alternatives) |
+| AI | Gemini (gemini-3.8-flash for lecture packs/tutor, gemini-3.5-flash-lite for live notes, grading, transcription) via `supabase/functions/_shared/gemini.ts` |
+| Speech-to-text | Gemini audio understanding (same API key) |
 | Notifications | expo-notifications (local, offline) + push via FCM |
 | Email | Resend (or similar); SMS later via Termii |
 | Payments | Flutterwave (premium/groups) |

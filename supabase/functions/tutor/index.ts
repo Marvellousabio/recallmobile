@@ -4,10 +4,10 @@
 //
 // Body: { course_id: string, messages: { role: 'user' | 'assistant', content: string }[] }
 
-import Anthropic from 'npm:@anthropic-ai/sdk@1.6.0';
+import { gemini, GeminiError, MAIN_MODEL } from '../_shared/gemini.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-const MODEL = Deno.env.get('CLAUDE_TUTOR_MODEL') ?? Deno.env.get('CLAUDE_MODEL') ?? 'claude-opus-5-5';
+const MODEL = Deno.env.get('GEMINI_TUTOR_MODEL') ?? MAIN_MODEL;
 const MAX_TURNS = 20; // keep the last N messages of a chat; older context lives in the course material
 
 const LANGUAGE_NAMES: Record<string, string> = { en: 'English', pcm: 'Nigerian Pidgin', yo: 'Yoruba', ha: 'Hausa', ig: 'Igbo' };
@@ -87,29 +87,16 @@ Deno.serve(async (req) => {
     .filter(Boolean)
     .join('\n');
 
-  const claude = new Anthropic();
   try {
-    const response = await claude.messages.create({
+    const reply = await gemini({
       model: MODEL,
-      max_tokens: 4000,
-      output_config: { effort: 'low' },
-      system: [
-        { type: 'text', text: instructions },
-        // Course material is large and identical across a chat — cache it.
-        { type: 'text', text: `# Course material\n\n${material || '(No lectures captured yet.)'}`, cache_control: { type: 'ephemeral' } },
-      ],
-      messages: history.slice(-MAX_TURNS).map((m) => ({ role: m.role, content: String(m.content) })),
+      system: `${instructions}\n\n# Course material\n\n${material || '(No lectures captured yet.)'}`,
+      turns: history.slice(-MAX_TURNS).map((m) => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ type: 'text', text: String(m.content) }] })),
+      maxTokens: 4000,
     });
-
-    if (response.stop_reason === 'refusal') return json({ error: 'refused' }, 422);
-    const reply = response.content
-      .filter((b): b is Anthropic.TextBlock => b.type === 'text')
-      .map((b) => b.text)
-      .join('\n')
-      .trim();
     return json({ reply });
   } catch (e) {
-    const retryable = e instanceof Anthropic.RateLimitError || e instanceof Anthropic.InternalServerError || e instanceof Anthropic.APIConnectionError;
+    const retryable = e instanceof GeminiError && e.retryable;
     console.error('tutor failed', e);
     return json({ error: String((e as Error).message ?? e), retryable }, retryable ? 503 : 500);
   }

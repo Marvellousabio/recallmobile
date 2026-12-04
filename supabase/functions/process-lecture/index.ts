@@ -1,17 +1,14 @@
 // Supabase Edge Function: turn one captured lecture into study material.
 //   1. Transcribe audio segments (cached per segment in `transcripts`).
-//   2. Send transcript + slides (PDF/images) + student notes to Claude.
+//   2. Send transcript + slides (PDF/images) + student notes to Gemini.
 //   3. Save summary, key points, flashcards and practice questions.
 //
-// Secrets (supabase secrets set ...): ANTHROPIC_API_KEY, OPENAI_API_KEY (Whisper),
-// optional CLAUDE_MODEL. SUPABASE_URL / SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY are injected.
+// Secrets (supabase secrets set ...): GEMINI_API_KEY, optional GEMINI_MODEL / GEMINI_FAST_MODEL. SUPABASE_URL / SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY are injected.
 
-import Anthropic from 'npm:@anthropic-ai/sdk@1.6.0';
-import { zodOutputFormat } from 'npm:@anthropic-ai/sdk@1.6.0/helpers/zod';
+import { gemini, GeminiError, MAIN_MODEL, Part, transcribe as geminiTranscribe } from '../_shared/gemini.ts';
 import { createClient, SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { z } from 'npm:zod@4.6.7';
 
-const MODEL = Deno.env.get('CLAUDE_MODEL') ?? 'claude-opus-5-5';
 const BUCKET = 'lecture-files';
 
 const LANGUAGE_NAMES: Record<string, string> = {
@@ -112,8 +109,8 @@ Deno.serve(async (req) => {
     });
     const transcript = audio.map((a, i) => `[Part ${i + 1}]\n${done.get(a.id) ?? ''}`).join('\n\n');
 
-    // ---------- 2. slides & photos as Claude content blocks ----------
-    const blocks: Anthropic.ContentBlockParam[] = [];
+    // ---------- 2. slides & photos as Gemini inline parts ----------
+    const blocks: Part[] = [];
     const skipped: string[] = [];
     for (const a of (assets ?? []).filter((x) => x.kind !== 'audio')) {
       const mime: string = a.mime ?? '';
@@ -125,10 +122,9 @@ Deno.serve(async (req) => {
       }
       const b64 = await downloadBase64(admin, a.storage_path);
       if (isPdf) {
-        blocks.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: b64 }, title: a.name ?? 'Slides' });
+        blocks.push({ type: 'document', data: b64, mime_type: 'application/pdf' });
       } else {
-        const media = (mime.startsWith('image/') ? mime : 'image/jpeg') as 'image/jpeg' | 'image/png' | 'image/webp' | 'image/gif';
-        blocks.push({ type: 'image', source: { type: 'base64', media_type: media, data: b64 } });
+        blocks.push({ type: 'image', data: b64, mime_type: mime.startsWith('image/') ? mime : 'image/jpeg' });
       }
     }
 
@@ -172,18 +168,14 @@ Deno.serve(async (req) => {
       .filter(Boolean)
       .join('\n');
 
-    const claude = new Anthropic(); // reads ANTHROPIC_API_KEY
-    const response = await claude.messages.parse({
-      model: MODEL,
-      max_tokens: 16000,
-      output_config: { effort: 'medium', format: zodOutputFormat(StudyPack) },
+    const raw = await gemini<unknown>({
       system,
-      messages: [{ role: 'user', content: [...blocks, { type: 'text', text }] }],
+      parts: [...blocks, { type: 'text', text }],
+      schema: z.toJSONSchema(StudyPack) as Record<string, unknown>,
+      maxTokens: 16000,
     });
-
-    if (response.stop_reason === 'refusal') throw new Error(`refused: ${response.stop_details?.category ?? 'unknown'}`);
-    if (response.stop_reason === 'max_tokens') throw new Error('output truncated');
-    const pack = response.parsed_output;
+    const parsedPack = StudyPack.safeParse(raw);
+    const pack = parsedPack.success ? parsedPack.data : null;
     if (!pack) throw new Error('could not parse study pack');
 
     // ---------- 4. save (replace previous output for this lecture) ----------
@@ -199,7 +191,7 @@ Deno.serve(async (req) => {
       emphasised: pack.emphasised,
       topics: pack.topics,
       announcements: pack.announcements,
-      model: response.model,
+      model: MAIN_MODEL,
       updated_at: new Date().toISOString(),
     });
     if (pack.flashcards.length)
@@ -213,7 +205,7 @@ Deno.serve(async (req) => {
   } catch (e) {
     console.error('process-lecture failed', lecture_id, e);
     await admin.from('lectures').update({ status: 'failed' }).eq('id', lecture_id);
-    const retryable = e instanceof Anthropic.RateLimitError || e instanceof Anthropic.InternalServerError || e instanceof Anthropic.APIConnectionError;
+    const retryable = e instanceof GeminiError && e.retryable;
     return json({ error: String((e as Error).message ?? e), retryable }, retryable ? 503 : 500);
   }
 });
@@ -238,7 +230,7 @@ async function processPastPaper(args: {
   admin: SupabaseClient;
   lecture: { id: string; course_id: string; date: string; title: string | null; courses?: { code: string; title: string } };
   userId: string;
-  blocks: Anthropic.ContentBlockParam[];
+  blocks: Part[];
   language: string;
   interests: string[];
   notes: string | null;
@@ -266,17 +258,14 @@ async function processPastPaper(args: {
     .filter(Boolean)
     .join('\n');
 
-  const claude = new Anthropic();
-  const response = await claude.messages.parse({
-    model: MODEL,
-    max_tokens: 32000,
-    output_config: { effort: 'medium', format: zodOutputFormat(PastPaper) },
+  const raw = await gemini<unknown>({
     system,
-    messages: [{ role: 'user', content: [...blocks, { type: 'text', text }] }],
+    parts: [...blocks, { type: 'text', text }],
+    schema: z.toJSONSchema(PastPaper) as Record<string, unknown>,
+    maxTokens: 32000,
   });
-  if (response.stop_reason === 'refusal') throw new Error(`refused: ${response.stop_details?.category ?? 'unknown'}`);
-  if (response.stop_reason === 'max_tokens') throw new Error('output truncated');
-  const paper = response.parsed_output;
+  const parsedPaper = PastPaper.safeParse(raw);
+  const paper = parsedPaper.success ? parsedPaper.data : null;
   if (!paper) throw new Error('could not parse past paper');
 
   await admin.from('questions').delete().eq('lecture_id', lecture.id);
@@ -289,7 +278,7 @@ async function processPastPaper(args: {
     key_points: paper.topic_frequency.map((t) => `${t.topic} (${t.count})`),
     emphasised: [],
     topics: paper.topic_frequency,
-    model: response.model,
+    model: MAIN_MODEL,
     updated_at: new Date().toISOString(),
   });
   if (paper.questions.length)
@@ -321,21 +310,10 @@ async function downloadBase64(db: SupabaseClient, path: string): Promise<string>
   return btoa(bin);
 }
 
-/** Speech-to-text. Swap this function to change provider. */
+/** Speech-to-text via Gemini. Swap this function to change provider. */
 async function transcribe(db: SupabaseClient, path: string, mime: string): Promise<string> {
-  const { data, error } = await db.storage.from(BUCKET).download(path);
-  if (error || !data) throw new Error(`download failed: ${path}`);
-  const form = new FormData();
-  form.append('file', new File([data], path.split('/').pop() ?? 'audio.m4a', { type: mime }));
-  form.append('model', 'whisper-1');
-  form.append('prompt', 'Nigerian university lecture. Speakers may mix English with Yoruba, Hausa, Igbo or Pidgin.');
-  const res = await fetch('https://api.openai.com/v1/audio/transcriptions', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${Deno.env.get('OPENAI_API_KEY')}` },
-    body: form,
-  });
-  if (!res.ok) throw new Error(`transcription failed ${res.status}: ${await res.text()}`);
-  return ((await res.json()) as { text: string }).text;
+  const b64 = await downloadBase64(db, path);
+  return geminiTranscribe(b64, mime, 'A recording from a Nigerian university lecture.');
 }
 
 async function runLimited<T>(items: T[], limit: number, fn: (t: T) => Promise<void>) {
