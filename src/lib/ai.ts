@@ -1,4 +1,5 @@
 import { getDb } from '@/db';
+import { addAnnouncements } from '@/db/live';
 import { saveStudyPack } from '@/db/study';
 import { cachedPlan, isPremium, isQuotaError } from '@/lib/billing';
 import { supabase } from '@/lib/supabase';
@@ -83,4 +84,5 @@ export async function fetchStudyPack(lectureId: string) {
     cards.data ?? [],
     questions.data ?? [],
   );
+  if (Array.isArray(pack.data.announcements)) await addAnnouncements(lectureId, pack.data.announcements);
 }

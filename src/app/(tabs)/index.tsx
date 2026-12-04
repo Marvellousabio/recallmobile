@@ -6,7 +6,9 @@ import { useTranslation } from 'react-i18next';
 import { SlotRow } from '@/components/slot-row';
 import { Button, Card, Empty, Screen, T } from '@/components/ui';
 import { Space, useColors } from '@/constants/theme';
-import { daysUntil, ExamWithCourse, refreshAllPlans, todaysTasks, upcomingExams } from '@/db/exams';
+import { daysUntil, ExamWithCourse, PlanTask, refreshAllPlans, todaysTasks, upcomingExams } from '@/db/exams';
+import { setAnnouncementStatus } from '@/db/live';
+import { TodayTask, todayTasks } from '@/db/today';
 import { openTask, useTaskLabel } from '@/lib/plan-ui';
 import { openLecture } from '@/db/lectures';
 import { listSlots, SlotWithCourse } from '@/db/repo';
@@ -22,6 +24,7 @@ export default function Today() {
   const [due, setDue] = useState<DueByCourse[]>([]);
   const [exams, setExams] = useState<ExamWithCourse[]>([]);
   const [tasks, setTasks] = useState<Awaited<ReturnType<typeof todaysTasks>>>([]);
+  const [checklist, setChecklist] = useState<TodayTask[]>([]);
   const c = useColors();
   const label = useTaskLabel();
   const today = new Date().getDay();
@@ -36,14 +39,62 @@ export default function Today() {
         await refreshAllPlans(); // new lectures, missed days → plans stay current
         setExams(await upcomingExams());
         setTasks(await todaysTasks());
+        setChecklist(await todayTasks());
       })();
     }, [today, aiTick]), // eslint-disable-line react-hooks/exhaustive-deps
   );
+
+  const asPlanTask = (x: Extract<TodayTask, { kind: 'plan' }>) =>
+    ({ id: x.task_id, exam_id: x.exam_id, date: '', kind: x.plan_kind as PlanTask['kind'], ref_id: x.ref_id, title: x.title, done: x.done ? 1 : 0 }) satisfies PlanTask;
+
+  const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+  const taskText = (x: TodayTask): string => {
+    switch (x.kind) {
+      case 'class': return t('tasks.class', { code: x.code, time: hhmm(x.start_min) });
+      case 'quickRecall': return t('tasks.quickRecall', { code: x.code });
+      case 'review': return x.done ? t('tasks.reviewDone', { count: x.reviewed }) : t('tasks.review', { count: x.due });
+      case 'plan': return `${x.code} · ${label(asPlanTask(x))}`;
+      case 'announcement': return t(x.ann_kind === 'assignment' ? 'tasks.assignment' : 'tasks.announcement', { code: x.code, detail: x.detail });
+    }
+  };
+
+  const openTodayTask = async (x: TodayTask) => {
+    switch (x.kind) {
+      case 'class': return router.push(`/lecture/${await openLecture(x.course_id, x.slot_id)}`);
+      case 'quickRecall': return router.push({ pathname: '/lecture/[id]', params: { id: x.lecture_id, recall: '1' } });
+      case 'review': return router.push('/review');
+      case 'plan': return openTask(asPlanTask(x), x.course_id);
+      case 'announcement':
+        if (x.ann_kind === 'assignment') {
+          await setAnnouncementStatus(x.announcement_id, 'dismissed');
+          setChecklist(await todayTasks());
+          return;
+        }
+        await setAnnouncementStatus(x.announcement_id, 'added');
+        return router.push({ pathname: '/exam/new', params: { courseId: x.course_id, kind: x.ann_kind, date: x.due_date ?? '', title: x.detail.slice(0, 60) } });
+    }
+  };
 
   return (
     <Screen>
       <T v="small">{days[today]}</T>
       <T v="title">{t('today.greeting', { name: profile?.name?.split(' ')[0] ?? '' })}</T>
+
+      <T v="heading">{t('tasks.title')}</T>
+      {checklist.length === 0 ? (
+        <Empty text={t('tasks.empty')} />
+      ) : (
+        <Card style={{ gap: Space.sm }}>
+          <T v="small">{t('tasks.progress', { done: checklist.filter((x) => x.done).length, total: checklist.length })}</T>
+          {checklist.map((task) => (
+            <Pressable key={task.key} onPress={() => openTodayTask(task)} style={{ flexDirection: 'row', gap: Space.sm, alignItems: 'center', paddingVertical: 2 }}>
+              <T style={{ color: task.done ? c.primary : c.muted }}>{task.done ? '✓' : '○'}</T>
+              <T v="body" style={{ flex: 1, color: task.done ? c.muted : c.text, textDecorationLine: task.done ? 'line-through' : 'none' }}>{taskText(task)}</T>
+            </Pressable>
+          ))}
+        </Card>
+      )}
 
       <T v="heading">{t('today.recallDue')}</T>
       {totalDue === 0 ? (

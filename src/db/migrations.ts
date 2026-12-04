@@ -215,4 +215,27 @@ export const MIGRATIONS: string[] = [
     downloaded_at TEXT NOT NULL
   );
   `,
+  // 7 — live class explanations + announced tests/exams/assignments
+  `
+  CREATE TABLE live_notes (
+    id TEXT PRIMARY KEY,
+    lecture_id TEXT NOT NULL,
+    at TEXT NOT NULL,
+    transcript TEXT NOT NULL,
+    explanation TEXT NOT NULL,
+    terms TEXT NOT NULL DEFAULT '[]'
+  );
+  CREATE INDEX idx_live_lecture ON live_notes(lecture_id, at);
+  CREATE TABLE announcements (
+    id TEXT PRIMARY KEY,
+    lecture_id TEXT NOT NULL,
+    course_id TEXT NOT NULL,
+    kind TEXT NOT NULL,          -- test | exam | assignment
+    due_date TEXT,
+    detail TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'new', -- new | added | dismissed
+    created_at TEXT NOT NULL,
+    UNIQUE (lecture_id, detail)
+  );
+  `,
 ];

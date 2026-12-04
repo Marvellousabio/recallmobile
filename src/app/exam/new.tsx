@@ -10,11 +10,12 @@ import { addExam, getExam } from '@/db/exams';
 import { scheduleExamCountdown } from '@/lib/reminders';
 
 export default function NewExam() {
-  const { courseId } = useLocalSearchParams<{ courseId: string }>();
+  const p = useLocalSearchParams<{ courseId: string; kind?: string; date?: string; title?: string }>();
+  const courseId = p.courseId;
   const { t } = useTranslation();
-  const [kind, setKind] = useState<'test' | 'exam'>('test');
-  const [date, setDate] = useState<string | null>(null);
-  const [title, setTitle] = useState('');
+  const [kind, setKind] = useState<'test' | 'exam'>(p.kind === 'exam' ? 'exam' : 'test');
+  const [date, setDate] = useState<string | null>(p.date || null);
+  const [title, setTitle] = useState(p.title ?? '');
 
   const save = async () => {
     if (!date) return;

@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, Stack, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Card, Screen, T } from '@/components/ui';
@@ -23,7 +23,9 @@ import {
   updateLecture,
 } from '@/db/lectures';
 import { countCards, getStudyPack, listQuestions, Question, saveRecallDump, StudyPack } from '@/db/study';
+import { Announcement, listAnnouncements, listLiveNotes, LiveNote, setAnnouncementStatus } from '@/db/live';
 import { useAnswerRecorder } from '@/hooks/use-answer-recorder';
+import { explainChunk, LIVE_SEGMENT_MS } from '@/lib/live';
 import { useLectureRecorder } from '@/hooks/use-lecture-recorder';
 import { gradeRecall, GradeResult, RecallGrade } from '@/lib/grade';
 import { scheduleQuickRecall } from '@/lib/reminders';
@@ -86,12 +88,43 @@ export default function LectureCapture() {
     return () => clearTimeout(h);
   }, [id, title, notes]);
 
-  const onSegmentSaved = useCallback(() => {
+  // ---------- live explanations while recording ----------
+  const [liveOn, setLiveOn] = useState(false);
+  const liveRef = useRef(false);
+  useEffect(() => { liveRef.current = liveOn; }, [liveOn]);
+  const [liveNotes, setLiveNotes] = useState<LiveNote[]>([]);
+  const liveNotesRef = useRef<LiveNote[]>([]);
+  useEffect(() => { liveNotesRef.current = liveNotes; }, [liveNotes]);
+  const [liveMsg, setLiveMsg] = useState<string | null>(null);
+  const [anns, setAnns] = useState<Announcement[]>([]);
+
+  const reloadLive = useCallback(() => {
+    listLiveNotes(id).then(setLiveNotes);
+    listAnnouncements({ lectureId: id, status: 'new' }).then(setAnns);
+  }, [id]);
+  useEffect(() => { reloadLive(); }, [reloadLive, aiTick]);
+
+  const onSegmentSaved = useCallback((a: Asset) => {
     reloadAssets();
     queueProcessing(id);
-  }, [id, reloadAssets]);
+    if (!liveRef.current || a.kind !== 'audio') return;
+    setLiveMsg(t('live.thinking'));
+    explainChunk(id, a.local_uri, liveNotesRef.current.map((n) => n.explanation))
+      .then((r) => { setLiveMsg(r === 'ok' || r === 'empty' ? null : t(`live.${r}`)); reloadLive(); })
+      .catch(() => setLiveMsg(t('live.error')));
+  }, [id, reloadAssets, reloadLive, t]);
 
-  const rec = useLectureRecorder(id, onSegmentSaved);
+  const rec = useLectureRecorder(id, onSegmentSaved, liveOn ? LIVE_SEGMENT_MS : undefined);
+
+  const addAnnouncement = async (a: Announcement) => {
+    await setAnnouncementStatus(a.id, 'added');
+    reloadLive();
+    router.push({ pathname: '/exam/new', params: { courseId: a.course_id, kind: a.kind, date: a.due_date ?? '', title: a.detail.slice(0, 60) } });
+  };
+  const dismissAnnouncement = async (a: Announcement) => {
+    await setAnnouncementStatus(a.id, 'dismissed');
+    reloadLive();
+  };
 
   usePreventRemove(rec.phase === 'recording' || rec.phase === 'paused', () => {
     Alert.alert(t('lecture.recording'), t('lecture.stop') + '?', [
@@ -203,6 +236,19 @@ export default function LectureCapture() {
         style={[styles.titleInput, { color: c.text }]}
       />
 
+      {/* Tests/exams/assignments the lecturer announced */}
+      {anns.map((a) => (
+        <Card key={a.id} style={{ gap: Space.sm, borderColor: c.accent }}>
+          <T v="heading" style={{ color: c.accent }}>{t(`live.ann_${a.kind}`)}</T>
+          <T v="body">{a.detail}</T>
+          {a.due_date && <T v="small">{new Date(`${a.due_date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })}</T>}
+          <View style={{ flexDirection: 'row', gap: Space.sm }}>
+            {a.kind !== 'assignment' && <Button label={t('live.addToCalendar')} onPress={() => addAnnouncement(a)} style={{ flex: 1 }} />}
+            <Button kind="ghost" label={a.kind === 'assignment' ? t('live.gotIt') : t('live.dismiss')} onPress={() => dismissAnnouncement(a)} style={{ flex: 1 }} />
+          </View>
+        </Card>
+      ))}
+
       {/* Quick recall — free recall before re-reading is the strongest memory boost */}
       {!isPast && (recall === '1' || (!live && audio.length + files.length > 0)) && (
         <Card style={{ gap: Space.sm, borderColor: recall === '1' ? c.accent : c.border }}>
@@ -306,6 +352,22 @@ export default function LectureCapture() {
 
       {isPast && <T v="muted">{t('past.howTo')}</T>}
 
+      {/* Live explanations, newest first */}
+      {!isPast && liveNotes.length > 0 && (
+        <Card style={{ gap: Space.md }}>
+          <T v="heading">{t('live.title')}</T>
+          {[...liveNotes].reverse().map((n) => (
+            <View key={n.id} style={{ gap: Space.sm }}>
+              <T v="small">{new Date(n.at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</T>
+              <T v="body">{n.explanation}</T>
+              {n.terms.map((tm, i) => (
+                <T key={i} v="small"><T v="small" style={{ fontWeight: '700' }}>{tm.term}</T>: {tm.meaning}</T>
+              ))}
+            </View>
+          ))}
+        </Card>
+      )}
+
       {/* Recorder */}
       {!isPast && (
       <Card style={{ alignItems: 'center', gap: Space.md, paddingVertical: Space.lg }}>
@@ -316,6 +378,14 @@ export default function LectureCapture() {
         </T>
         {rec.error === 'permission' && <T v="small" style={{ color: c.danger, textAlign: 'center' }}>{t('lecture.micDenied')}</T>}
         {rec.error === 'segment' && <T v="small" style={{ color: c.danger, textAlign: 'center' }}>{t('lecture.segmentError')}</T>}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: Space.md, alignSelf: 'stretch' }}>
+          <View style={{ flex: 1 }}>
+            <T v="body">{t('live.toggle')}</T>
+            <T v="small">{t('live.hint')}</T>
+          </View>
+          <Switch value={liveOn} onValueChange={setLiveOn} trackColor={{ true: c.primary }} />
+        </View>
+        {liveMsg && <T v="small" style={{ textAlign: 'center' }}>{liveMsg}</T>}
         {!live ? (
           <Button label={t('lecture.record')} onPress={rec.start} style={{ alignSelf: 'stretch' }} />
         ) : (

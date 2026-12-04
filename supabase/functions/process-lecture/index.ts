@@ -29,6 +29,15 @@ const StudyPack = z.object({
     .array(z.string())
     .describe('Things the lecturer stressed, repeated, or hinted will be examined. Empty if none.'),
   topics: z.array(z.string()).describe('Short topic names covered, in English'),
+  announcements: z
+    .array(
+      z.object({
+        kind: z.enum(['test', 'exam', 'assignment']),
+        when: z.string().nullable().describe('YYYY-MM-DD if it can be worked out from the lecture date, else null'),
+        detail: z.string().describe('What was announced, e.g. "Test on chapters 1-3 next Tuesday"'),
+      }),
+    )
+    .describe('Tests, exams or assignments the lecturer clearly announced. Usually empty.'),
   flashcards: z.array(
     z.object({
       topic: z.string(),
@@ -142,6 +151,7 @@ Deno.serve(async (req) => {
       'Keep technical terms, formulas, units and course-specific vocabulary in English, even when the surrounding text is in another language.',
       'Transcripts come from classroom audio: expect noise, code-switching between English and local languages, and mis-heard words. Use the slides and notes to correct obvious transcription errors; never invent content that is not supported by the material.',
       'Lecturers often signal exam content ("this will come out", "take note", repetition, writing on the board). Capture these in `emphasised`.',
+      'If the lecturer announces a test, exam or assignment (date, scope, what to submit), record it in `announcements`, resolving relative dates like "next Tuesday" from the lecture date.',
       'Flashcards: 10-25, one idea each, front phrased as a question that requires recall, back short. Cover definitions, formulas, processes and the emphasised items.',
       'Questions: 5-10 multiple-choice, exactly 4 options, one correct, plausible distractors, explanation says why the answer is right.',
       interests.length
@@ -188,6 +198,7 @@ Deno.serve(async (req) => {
       key_points: pack.key_points,
       emphasised: pack.emphasised,
       topics: pack.topics,
+      announcements: pack.announcements,
       model: response.model,
       updated_at: new Date().toISOString(),
     });

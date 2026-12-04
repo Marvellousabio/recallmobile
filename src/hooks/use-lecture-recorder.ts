@@ -8,7 +8,7 @@ import {
 } from 'expo-audio';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { addAsset } from '@/db/lectures';
+import { addAsset, Asset } from '@/db/lectures';
 
 /**
  * Speech-tuned, data-light preset: mono AAC 16 kHz @ 24 kbps ≈ 11 MB/hour.
@@ -35,7 +35,7 @@ const SEGMENT_MS = 10 * 60 * 1000;
 
 export type RecorderPhase = 'idle' | 'recording' | 'paused' | 'saving';
 
-export function useLectureRecorder(lectureId: string, onSegmentSaved: () => void) {
+export function useLectureRecorder(lectureId: string, onSegmentSaved: (asset: Asset) => void, segmentMs = SEGMENT_MS) {
   const recorder = useAudioRecorder(LECTURE_PRESET);
   const [phase, setPhase] = useState<RecorderPhase>('idle');
   const [elapsedMs, setElapsedMs] = useState(0); // total across segments this session
@@ -43,15 +43,17 @@ export function useLectureRecorder(lectureId: string, onSegmentSaved: () => void
   const savedMs = useRef(0);
   const segStart = useRef(0);
   const rolling = useRef(false);
+  const segMs = useRef(segmentMs);
+  useEffect(() => { segMs.current = segmentMs; }, [segmentMs]);
 
   const saveCurrent = useCallback(async () => {
     const dur = recorder.currentTime * 1000;
     await recorder.stop();
     const uri = recorder.uri;
     if (uri && dur > 1000) {
-      await addAsset(lectureId, 'audio', uri, { name: 'lecture.m4a', mime: 'audio/mp4', durationMs: Math.round(dur) });
+      const asset = await addAsset(lectureId, 'audio', uri, { name: 'lecture.m4a', mime: 'audio/mp4', durationMs: Math.round(dur) });
       savedMs.current += dur;
-      onSegmentSaved();
+      onSegmentSaved(asset);
     }
   }, [recorder, lectureId, onSegmentSaved]);
 
@@ -106,7 +108,7 @@ export function useLectureRecorder(lectureId: string, onSegmentSaved: () => void
     const iv = setInterval(async () => {
       const cur = recorder.currentTime * 1000;
       setElapsedMs(savedMs.current + cur);
-      if (cur >= SEGMENT_MS && !rolling.current) {
+      if (cur >= segMs.current && !rolling.current) {
         rolling.current = true;
         try {
           await saveCurrent();
