@@ -64,6 +64,7 @@ function RootNav() {
         <Stack.Screen name="games/index" options={{ title: t('games.title') }} />
         <Stack.Screen name="focus" options={{ title: '' }} />
         <Stack.Screen name="habits" options={{ title: '' }} />
+        <Stack.Screen name="quiet-hours" options={{ title: '' }} />
         <Stack.Screen name="screen-time" options={{ title: '' }} />
         <Stack.Screen name="blocked" options={{ title: '', presentation: 'fullScreenModal', headerShown: false }} />
         <Stack.Screen name="games/pair-up" options={{ title: t('games.pair-up.name') }} />

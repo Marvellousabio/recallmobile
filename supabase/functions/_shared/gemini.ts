@@ -112,6 +112,24 @@ export async function transcribe(base64: string, mime: string, context: string):
   }).then((t) => (t === '-' ? '' : t));
 }
 
+/**
+ * Read the text off a slide deck (PDF) or a photo of slides / the board.
+ * Handwriting and diagrams are common: describe diagrams briefly instead of skipping them.
+ */
+export async function readSlides(base64: string, mime: string): Promise<string> {
+  return gemini({
+    model: FAST_MODEL,
+    system:
+      'Copy out all text from these lecture slides or board photo, in reading order. ' +
+      'Read handwriting as best you can; write [unclear] for words you cannot read. ' +
+      'Write formulas in plain text (e.g. V = I * R, x^2). For a diagram or graph, add one line starting "Diagram:" saying what it shows. ' +
+      'For a PDF, start each page with "--- Page N ---". Output only the content, no commentary. If there is nothing readable, output a single dash.',
+    parts: [{ type: mime === 'application/pdf' ? 'document' : 'image', data: base64, mime_type: mime }],
+    maxTokens: 8000,
+    thinking: 'minimal',
+  }).then((t) => (t.trim() === '-' ? '' : t.trim()));
+}
+
 /** Recordings are AAC in .m4a; Gemini lists audio/aac and audio/m4a. */
 function normaliseAudioMime(mime: string): string {
   if (mime === 'audio/mp4' || mime === 'audio/x-m4a') return 'audio/m4a';

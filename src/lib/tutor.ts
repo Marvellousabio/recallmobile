@@ -1,6 +1,8 @@
 import * as Network from 'expo-network';
+import * as Notifications from 'expo-notifications';
 
 import { getDb, newId, now } from '@/db';
+import i18n from '@/i18n';
 import { isQuotaError } from '@/lib/billing';
 import { supabase } from '@/lib/supabase';
 
@@ -77,4 +79,39 @@ export async function retry(messageId: string, courseId: string) {
   const db = await getDb();
   await db.runAsync("UPDATE tutor_messages SET state = 'pending' WHERE id = ?", messageId);
   return flushPending(courseId);
+}
+
+/**
+ * Called by background sync: send every course's queued questions and, when answers
+ * come back, tell the student with a notification that opens that course's chat.
+ */
+export async function flushAllPending(): Promise<number> {
+  const db = await getDb();
+  const courses = await db.getAllAsync<{ course_id: string; code: string }>(
+    "SELECT DISTINCT m.course_id, c.code FROM tutor_messages m JOIN courses c ON c.id = m.course_id WHERE m.role = 'user' AND m.state = 'pending'",
+  );
+  let answered = 0;
+  for (const c of courses) {
+    const before = await db.getFirstAsync<{ n: number }>(
+      "SELECT COUNT(*) n FROM tutor_messages WHERE course_id = ? AND role = 'assistant'", c.course_id,
+    );
+    const r = await flushPending(c.course_id);
+    const after = await db.getFirstAsync<{ n: number }>(
+      "SELECT COUNT(*) n FROM tutor_messages WHERE course_id = ? AND role = 'assistant'", c.course_id,
+    );
+    const n = (after?.n ?? 0) - (before?.n ?? 0);
+    if (n > 0) {
+      answered += n;
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: i18n.t('tutor.answeredTitle', { code: c.code }),
+          body: i18n.t('tutor.answeredBody', { count: n }),
+          data: { url: `/tutor/${c.course_id}` },
+        },
+        trigger: null,
+      }).catch(() => {});
+    }
+    if (r === 'offline' || r === 'signed-out') break;
+  }
+  return answered;
 }

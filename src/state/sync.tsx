@@ -7,6 +7,7 @@ import { enqueueChange, getDb } from '@/db';
 import { cloudConfigured, supabase } from '@/lib/supabase';
 import { processAiQueue } from '@/lib/ai';
 import { getLastSync, pendingCount, syncNow, SyncResult } from '@/lib/sync';
+import { flushAllPending } from '@/lib/tutor';
 
 type SyncState = {
   enabled: boolean; // cloud keys configured
@@ -50,6 +51,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       if (!r.skipped) {
         // Uploads may have unblocked AI jobs; their results then need no further sync.
         if ((await processAiQueue()) > 0) setAiTick((n) => n + 1);
+        // Tutor questions asked while offline.
+        await flushAllPending().catch((e) => console.warn('[tutor]', e));
       }
     } catch (e) {
       console.warn('[sync]', e);

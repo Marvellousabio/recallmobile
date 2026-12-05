@@ -4,7 +4,7 @@ import { Switch, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Card, Chip, Screen, T } from '@/components/ui';
-import { getWifiOnly, setWifiOnly } from '@/lib/sync';
+import { getEmailDigest, getWifiOnly, setEmailDigest, setWifiOnly } from '@/lib/sync';
 import { useSync } from '@/state/sync';
 import { Space, useColors } from '@/constants/theme';
 import { saveProfile } from '@/db/repo';
@@ -19,10 +19,12 @@ export default function Me() {
   const { profile, refresh } = useApp();
   const s = useSync();
   const [wifiOnly, setWifi] = useState(false);
+  const [digest, setDigest] = useState(true);
   const [retention, setRet] = useState<number | null>(null);
   useFocusEffect(
     useCallback(() => {
       getWifiOnly().then(setWifi);
+      getEmailDigest().then(setDigest);
       loadRetention().then(setRet);
       s.sync();
       // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -54,6 +56,11 @@ export default function Me() {
       <Card onPress={() => router.push('/premium')}>
         <T v="body" style={{ fontWeight: '600' }}>{t('premium.title')} · {t('premium.price')}</T>
         <T v="small">{t('premium.pitch')}</T>
+      </Card>
+
+      <Card onPress={() => router.push('/quiet-hours')}>
+        <T v="body" style={{ fontWeight: '600' }}>{t('quiet.title')}</T>
+        <T v="small">{t('quiet.short')}</T>
       </Card>
 
       <T v="heading">{t('me.language')}</T>
@@ -113,6 +120,17 @@ export default function Me() {
             <Switch
               value={wifiOnly}
               onValueChange={async (v) => { setWifi(v); await setWifiOnly(v); }}
+              trackColor={{ true: c.primary }}
+            />
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: Space.md }}>
+            <View style={{ flex: 1 }}>
+              <T v="body">{t('account.digest')}</T>
+              <T v="small">{t('account.digestHint')}</T>
+            </View>
+            <Switch
+              value={digest}
+              onValueChange={async (v) => { setDigest(v); await setEmailDigest(v); }}
               trackColor={{ true: c.primary }}
             />
           </View>

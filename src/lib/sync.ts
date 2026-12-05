@@ -3,6 +3,8 @@ import * as Network from 'expo-network';
 
 import { getDb } from '@/db';
 import { kvGet, kvSet } from '@/db/kv';
+import { overview } from '@/db/progress';
+import { dueByCourse } from '@/db/study';
 import { fetchStudyPack } from '@/lib/ai';
 import { supabase } from '@/lib/supabase';
 
@@ -20,6 +22,46 @@ const BUCKET = 'lecture-files';
 export type SyncResult = { pushed: number; pulled: number; skipped?: 'offline' | 'wifi' | 'signed-out' | 'busy' };
 
 let running = false;
+
+/** Weekly email digest: on unless the student turns it off on the Me tab. */
+export async function getEmailDigest() {
+  return (await kvGet('email_digest')) !== '0';
+}
+
+export async function setEmailDigest(on: boolean) {
+  await kvSet('email_digest', on ? '1' : '0');
+  await pushStudyStats().catch(() => {});
+}
+
+/**
+ * Review history stays on the phone; the weekly email needs only these totals.
+ * Uploaded on each sync (a few hundred bytes).
+ */
+async function pushStudyStats() {
+  if (!supabase) return;
+  const { data } = await supabase.auth.getSession();
+  if (!data.session) return;
+  const db = await getDb();
+  const o = await overview();
+  const due = (await dueByCourse()).reduce((s, c) => s + c.due, 0);
+  const weekAgo = new Date(Date.now() - 6 * 86400000);
+  const since = `${weekAgo.getFullYear()}-${String(weekAgo.getMonth() + 1).padStart(2, '0')}-${String(weekAgo.getDate()).padStart(2, '0')}`;
+  const lectures = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) n FROM lectures WHERE deleted = 0 AND date >= ?', since);
+  const { error } = await supabase.from('study_stats').upsert({
+    user_id: data.session.user.id,
+    email_digest: await getEmailDigest(),
+    stats: {
+      streak: o.streak,
+      reviewsWeek: o.reviewsWeek,
+      retention: o.retention,
+      quizAccuracy: o.quizAccuracy,
+      due,
+      lecturesWeek: lectures?.n ?? 0,
+    },
+    updated_at: new Date().toISOString(),
+  });
+  if (error) throw error;
+}
 
 export async function getWifiOnly() {
   return (await kvGet('wifi_only')) === '1';
@@ -51,6 +93,7 @@ export async function syncNow(): Promise<SyncResult> {
   try {
     const pushed = await push(userId);
     const pulled = await pull();
+    await pushStudyStats().catch((e) => console.warn('[sync] stats', e));
     await kvSet('last_sync_at', new Date().toISOString());
     return { pushed, pulled };
   } finally {

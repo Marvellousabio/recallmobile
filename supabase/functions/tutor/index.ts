@@ -36,12 +36,13 @@ Deno.serve(async (req) => {
   }
 
   // RLS scopes every read to this student.
-  const [{ data: course }, { data: profile }, { data: lectures }, { data: packs }, { data: transcripts }] = await Promise.all([
+  const [{ data: course }, { data: profile }, { data: lectures }, { data: packs }, { data: transcripts }, { data: slides }] = await Promise.all([
     db.from('courses').select('code, title, lecturer').eq('id', courseId).maybeSingle(),
     db.from('profiles').select('language, interests, analogies_enabled, level').eq('id', auth.user.id).maybeSingle(),
     db.from('lectures').select('id, date, title, notes, kind').eq('course_id', courseId).eq('deleted', false).order('date'),
     db.from('lecture_ai').select('lecture_id, summary, key_points, emphasised'),
     db.from('transcripts').select('lecture_id, asset_id, text'),
+    db.from('slide_texts').select('lecture_id, text'),
   ]);
   if (!course) return json({ error: 'not found' }, 404);
 
@@ -54,6 +55,8 @@ Deno.serve(async (req) => {
   const packBy = new Map((packs ?? []).map((p) => [p.lecture_id, p]));
   const transcriptBy = new Map<string, string[]>();
   for (const t of transcripts ?? []) transcriptBy.set(t.lecture_id, [...(transcriptBy.get(t.lecture_id) ?? []), t.text]);
+  const slidesBy = new Map<string, string[]>();
+  for (const t of slides ?? []) if (t.text) slidesBy.set(t.lecture_id, [...(slidesBy.get(t.lecture_id) ?? []), t.text]);
 
   const material = (lectures ?? [])
     .map((l) => {
@@ -66,6 +69,8 @@ Deno.serve(async (req) => {
       }
       if (l.notes) parts.push(`Student notes: ${l.notes}`);
       const tx = transcriptBy.get(l.id);
+      const sl = slidesBy.get(l.id);
+      if (sl?.length) parts.push(`Slides and board:\n${sl.join('\n')}`);
       if (tx?.length) parts.push(`Transcript:\n${tx.join('\n')}`);
       return parts.join('\n');
     })

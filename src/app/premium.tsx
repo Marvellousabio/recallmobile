@@ -60,6 +60,18 @@ export default function Premium() {
               <Meter used={plan.used.lecture} limit={plan.limits.lecture} />
               <T v="small">{t('premium.tutor', { used: plan.used.tutor, limit: plan.limits.tutor })}</T>
               <Meter used={plan.used.tutor} limit={plan.limits.tutor} />
+              {plan.limits.grade != null && (
+                <>
+                  <T v="small">{t('premium.grade', { used: plan.used.grade ?? 0, limit: plan.limits.grade })}</T>
+                  <Meter used={plan.used.grade ?? 0} limit={plan.limits.grade} />
+                </>
+              )}
+              {plan.limits.live != null && (
+                <>
+                  <T v="small">{t('premium.live', { used: plan.used.live ?? 0, limit: plan.limits.live })}</T>
+                  <Meter used={plan.used.live ?? 0} limit={plan.limits.live} />
+                </>
+              )}
             </>
           )}
         </Card>

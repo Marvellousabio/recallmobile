@@ -45,3 +45,6 @@ example
 .env
 
 supabase/.temp/
+
+# Gradle cache from local native module builds
+.gradle/

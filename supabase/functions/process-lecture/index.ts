@@ -1,11 +1,12 @@
 // Supabase Edge Function: turn one captured lecture into study material.
 //   1. Transcribe audio segments (cached per segment in `transcripts`).
-//   2. Send transcript + slides (PDF/images) + student notes to Gemini.
+//   2. Read the text off slides and board photos (cached per attachment in `slide_texts`, used by the tutor),
+//      then send transcript + slides (PDF/images) + student notes to Gemini.
 //   3. Save summary, key points, flashcards and practice questions.
 //
 // Secrets (supabase secrets set ...): GEMINI_API_KEY, optional GEMINI_MODEL / GEMINI_FAST_MODEL. SUPABASE_URL / SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY are injected.
 
-import { gemini, GeminiError, MAIN_MODEL, Part, transcribe as geminiTranscribe } from '../_shared/gemini.ts';
+import { gemini, GeminiError, MAIN_MODEL, Part, readSlides, transcribe as geminiTranscribe } from '../_shared/gemini.ts';
 import { resolveSource } from '../_shared/source.ts';
 import { createClient, SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { z } from 'npm:zod@4.6.7';
@@ -119,6 +120,9 @@ Deno.serve(async (req) => {
     // ---------- 2. slides & photos as Gemini inline parts ----------
     const blocks: Part[] = [];
     const skipped: string[] = [];
+    const { data: slideCache } = await admin.from('slide_texts').select('asset_id').eq('lecture_id', lecture_id);
+    const slideDone = new Set((slideCache ?? []).map((r) => r.asset_id as string));
+    const reads: Promise<void>[] = [];
     for (const a of (assets ?? []).filter((x) => x.kind !== 'audio')) {
       const mime: string = a.mime ?? '';
       const isPdf = mime === 'application/pdf' || a.storage_path.endsWith('.pdf');
@@ -128,6 +132,17 @@ Deno.serve(async (req) => {
         continue;
       }
       const b64 = await downloadBase64(admin, a.storage_path);
+      if (!slideDone.has(a.id)) {
+        const readMime = isPdf ? 'application/pdf' : mime.startsWith('image/') ? mime : 'image/jpeg';
+        // Best effort: a failed read must not stop the study pack, which sees the attachment itself.
+        reads.push(
+          readSlides(b64, readMime)
+            .then(async (t) => {
+              await admin.from('slide_texts').upsert({ asset_id: a.id, user_id: user.id, lecture_id, text: t });
+            })
+            .catch((e) => console.error('slide read failed', a.id, e)),
+        );
+      }
       attachmentIds.push(a.id);
       blocks.push({ type: 'text', text: `Attachment S${attachmentIds.length}${a.name ? ` (${a.name})` : ''}:` });
       if (isPdf) {
@@ -136,6 +151,8 @@ Deno.serve(async (req) => {
         blocks.push({ type: 'image', data: b64, mime_type: mime.startsWith('image/') ? mime : 'image/jpeg' });
       }
     }
+
+    await Promise.all(reads);
 
     if (!transcript.trim() && blocks.length === 0 && !lecture.notes) {
       await admin.from('lectures').update({ status: 'captured' }).eq('id', lecture_id);

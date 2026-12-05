@@ -6,8 +6,9 @@ import { supabase } from '@/lib/supabase';
 export type Plan = {
   premium_until: string | null;
   month: string;
-  used: { lecture: number; tutor: number };
-  limits: { lecture: number; tutor: number };
+  /** grade/live may be missing from a plan cached before they were reported. */
+  used: { lecture: number; tutor: number; grade?: number; live?: number };
+  limits: { lecture: number; tutor: number; grade?: number; live?: number };
 };
 
 /** True when a supabase.functions.invoke error is the server's "free limit reached" (HTTP 402). */

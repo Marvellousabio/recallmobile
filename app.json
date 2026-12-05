@@ -60,7 +60,10 @@
           "photosPermission": "Recall lets you add photos of notes and slides."
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "expo-image",
+      "expo-status-bar",
+      "expo-web-browser"
     ],
     "extra": {
       "eas": {
